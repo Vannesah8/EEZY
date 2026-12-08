@@ -1,8 +1,10 @@
 # EEZY brand palette
 
-- Emerald green: `#00543E` — primary navigation, buttons and brand identity.
-- Hot pink: `#E6007E` — accents, primary landing CTA and focus indicators.
-- Deep emerald: `#002D23` — dark surfaces and text.
-- Soft white: `#FFF9FC` — canvas.
+White-first modern minimalist SaaS interface. Use approximately 80% white (#FFFFFF), 12% neutral surfaces (#F7F8FA), 5% emerald (#00543E), and 3% hot pink (#E6007E). These are visual guidelines, not strict pixel quotas.
 
-Maintain emerald and hot pink across future screens. Use neutral surfaces and restrained pink accents for readability. Verify contrast and mobile rendering before release.
+- White backgrounds, cards, navigation and forms.
+- Neutral charcoal text and subtle grey borders.
+- Emerald for selected navigation, primary actions and restrained indicators.
+- Hot pink for small brand details and occasional accents, not large backgrounds.
+- Generous whitespace, subtle shadows, responsive layouts and readable typography.
+- Verify accessibility and contrast before release.
