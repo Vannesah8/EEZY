@@ -1,0 +1,3 @@
+# Local demo
+
+This phase uses browser storage, not authentication or a live database. Only fictional data is permitted. Browser storage is not secure, shared, backed up or suitable for customer records. Booking conflicts are checked locally only, not across devices or tabs. Deposits are recorded manually and are not verified payments. Financial entries are separate from appointment values and deposits; enter each actual receipt once. No public booking or messaging delivery is enabled. Before pilot: replace storage with authenticated tenant-scoped backend, transactional booking checks, validation and access tests.
