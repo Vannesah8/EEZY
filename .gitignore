@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+# Build output
+.next/
+out/
+dist/
+coverage/
+# Local credentials and service configuration
+.env
+.env.*
+!.env.example
+# Editor and OS
+.DS_Store
+*.log
+.vercel/
