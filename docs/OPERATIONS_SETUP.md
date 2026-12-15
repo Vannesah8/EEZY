@@ -1,0 +1,8 @@
+# Operations batch
+- Owner: /start/operations for self-reported attendance, inventory movements, discount review.
+- Staff: /start/team for check-in/out and pre-payment discount requests.
+- Published photos can become storefront covers from /start/portfolio.
+- Customer dashboard shows recent booking activity; this is not push or WhatsApp delivery.
+- Password reset: /recover sends an email recovery request and accepts a six-digit code. In Supabase Authentication > Email Templates > Reset password, include {{ .Token }} in the template. Keep the standard email verification configuration enabled; configure reliable SMTP and test with a real account before public launch. The recovery request deliberately avoids revealing whether an email exists.
+- Payment preparation: existing receipt and deposit tables are manual reconciliation, not automated M-Pesa. Before implementing live collections, choose a merchant provider and confirm the settlement recipient for every business. Use sandbox credentials in server-only environment variables, authenticated request initiation, provider transaction verification, amount/currency/merchant matching, unique idempotency keys, a durable pending/succeeded/failed state, and separate test/live environments. Never approve a receipt from an unverified callback or screenshot. No payment gateway or WhatsApp credentials are stored or requested here.
+- Keep branch changes batched; build and verify in preview before merging to main.

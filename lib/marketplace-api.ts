@@ -1,8 +1,8 @@
 import {api} from "./owner-api";
 export const categories=["hair","nails","lashes","makeup","other"] as const;
-export type Storefront={business_id:string;slug:string;display_name:string;description:string;city:string;area:string;mode:"studio"|"mobile";categories:string[];address:string;latitude:number|null;longitude:number|null;whatsapp:string;published:boolean};
+export type Storefront={business_id:string;slug:string;display_name:string;description:string;city:string;area:string;mode:"studio"|"mobile";categories:string[];address:string;latitude:number|null;longitude:number|null;whatsapp:string;cover_id:string|null;published:boolean};
 export type PublicService={id:string;name:string;minutes:number;price_kes:number};
-const columns="business_id,slug,display_name,description,city,area,mode,categories,address,latitude,longitude,whatsapp,published";
+const columns="business_id,slug,display_name,description,city,area,mode,categories,address,latitude,longitude,whatsapp,cover_id,published";
 export async function ownStorefront(token:string,business:string){return (await api<Storefront[]>("/rest/v1/eezy_storefronts?select="+columns+"&business_id=eq."+business,token))[0]}
 export async function storefront(slug:string){if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)||slug.length>64)return undefined;return (await api<Storefront[]>("/rest/v1/eezy_storefronts?select="+columns+"&slug=eq."+slug+"&published=eq.true&limit=1"))[0]}
 export async function directory(query:string,location:string,category:string,page:number){

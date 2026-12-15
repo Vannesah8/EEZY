@@ -1,0 +1,9 @@
+import Link from "next/link";
+import {sendRecovery,resetPassword} from "./actions";
+import s from "../beauty.module.css";
+export const dynamic="force-dynamic";
+export const metadata={title:"Recover your account | EEZY",robots:{index:false,follow:false}};
+export default async function Recover({searchParams}:{searchParams:Promise<{sent?:string;error?:string}>}){
+ const q=await searchParams;
+ return <main className={s.site}><header className={s.top}><Link className={s.brand} href="/">eezy<span>.</span></Link><Link href="/login">Back to login</Link></header><section className={s.discoveryIntro}><p className={s.kicker}>ACCOUNT RECOVERY</p><h1>Reset your password.</h1><p>Use the verification code sent to your registered email address.</p></section><section className={s.bookingForm} style={{maxWidth:520,margin:"0 auto 60px"}}>{q.sent?<><p>If your account is eligible and email delivery is configured, a recovery code will arrive in your inbox. Check spam as well.</p>{q.error&&<p role="alert">Unable to reset. Check the code and passwords, or request a fresh code.</p>}<form action={resetPassword}><label>Email<input type="email" name="email" maxLength={254} required autoComplete="email"/></label><label>Email code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required/></label><label>New password<input name="password" type="password" minLength={10} maxLength={128} autoComplete="new-password" required/></label><label>Confirm password<input name="confirm" type="password" minLength={10} maxLength={128} autoComplete="new-password" required/></label><button className={s.primary}>Reset password</button></form><Link href="/recover">Request a new code</Link></>:<form action={sendRecovery}><label>Registered email<input type="email" name="email" maxLength={254} autoComplete="email" required/></label><button className={s.primary}>Send recovery code</button></form>}</section></main>
+}
