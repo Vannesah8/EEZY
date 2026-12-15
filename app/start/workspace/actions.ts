@@ -19,8 +19,8 @@ async function patch(s:Session,table:string,key:string,id:string,body:object){
  if(r.length!==1)throw Error();
 }
 export async function saveService(f:FormData){await operate("services",async s=>{
- const values={name:txt(f,"name",100),minutes:integer(f,"minutes",5,720),price_kes:integer(f,"price",0,1000000),active:str(f,"active")!=="false"};
- const id=str(f,"id");return id?patch(s,"eezy_services","id",id,values):post(s,"eezy_services",{...values,business_id:s.business.id});
+ const values={name:txt(f,"name",100),minutes:integer(f,"minutes",5,720),price_kes:integer(f,"price",0,1000000),required_deposit_kes:integer(f,"required_deposit",0,1000000),active:str(f,"active")!=="false"};
+ if(values.required_deposit_kes>values.price_kes)throw Error();const id=str(f,"id");return id?patch(s,"eezy_services","id",id,values):post(s,"eezy_services",{...values,business_id:s.business.id});
 })}
 export async function saveClient(f:FormData){await operate("clients",async s=>{
  const phone=str(f,"phone"),notes=str(f,"notes");if((phone&&!/^\+[1-9][0-9]{7,14}$/.test(phone))||notes.length>500)throw Error();
