@@ -4,7 +4,7 @@ Routes: /owner (private platform administration); /start (technician registratio
 
 ## Activate
 1. Create or select a dedicated personal EEZY Supabase project. Never apply the following scripts to FAZOO or a client project.
-2. Review and execute docs/eezy-owner-schema.sql, followed by docs/eezy-onboarding-schema.sql docs/eezy-workspace-schema.sql and docs/eezy-availability-schema.sql, once on the empty project. For production migration history, import reviewed SQL into CLI-generated migrations.
+2. Review and execute docs/eezy-owner-schema.sql, followed by docs/eezy-onboarding-schema.sql, docs/eezy-workspace-schema.sql and docs/eezy-availability-schema.sql, once on the empty project. For production migration history, import reviewed SQL into CLI-generated migrations.
 3. Configure email/password auth, enable email confirmation, disable anonymous sign-ins, set the approved site URL and configure SMTP before public registration. Configure CAPTCHA/rate limits and owner MFA before a public launch.
 4. Create and verify the owner's account in Authentication > Users. In the SQL editor insert its actual UUID into public.eezy_owners(user_id). Never allow owner self-registration or grant owner membership from client metadata.
 5. Set Vercel server environment variables EEZY_SUPABASE_URL (https://PROJECT_REF.supabase.co) and EEZY_SUPABASE_PUBLISHABLE_KEY (sb_publishable_...). Do not use a secret/service-role key. Redeploy the reviewed branch.
@@ -23,4 +23,4 @@ Routes: /owner (private platform administration); /start (technician registratio
 - The owner session uses a short-lived HttpOnly access-token cookie and requires fresh sign-in after expiry. No service key, browser token storage or public owner signup. MFA and full security verification are launch gates.
 
 ## Verification
-This branch is source code only until the dedicated Supabase project and Vercel environment are connected. SQL and end-to-end tests must be executed against the dedicated project before production use. Run npm ci, npm run typecheck and npm run build on the branch.
+This branch is source code only until the dedicated Supabase project and Vercel environment are connected. SQL and end-to-end tests must be executed against the dedicated project before production use. The repository currently has no package-lock.json. Generate and review the lockfile with npm install, commit it, then run npm ci, npm run typecheck and npm run build on the branch.
