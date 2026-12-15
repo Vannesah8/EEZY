@@ -21,3 +21,19 @@
 @media(min-width:1601px){.site:has(.hero){max-width:none}.site:has(.hero)>.top,.site:has(.hero)>.strip,.site:has(.hero)>.featureSection,.site:has(.hero)>.how,.site:has(.hero)>.pricing,.site:has(.hero)>.footer{max-width:1440px;margin-inline:auto}.hero{padding-inline:max(80px,calc((100vw - 1440px)/2))}}
 @media(max-width:900px){.hero{min-height:680px;padding-block:64px}.heroText{max-width:600px}.hero .schedule{display:none}.heroVisual::after{background:linear-gradient(90deg,#091c15c9,#091c1570 56%,#091c151a)}}
 @media(max-width:650px){.hero{min-height:620px;min-height:calc(100svh - 72px);align-items:flex-end;padding-block:56px}.heroVisual>img{object-position:62% center}.heroVisual::after{background:linear-gradient(0deg,#091c15e6 0%,#091c1594 48%,#091c1508 100%)}.heroText{width:100%}.hero .intro{font-size:16px}.hero .actions{gap:8px}.hero .fine{max-width:310px}.site .hero h1{font-size:clamp(55px,12.5vw,85px)}}
+
+/* Personal appointment snapshot, with sample data clearly marked. */
+.hero .schedule{width:370px;max-width:36%;padding:20px;background:#fff;color:#26392f;z-index:2}
+.heroVisual::after{z-index:0}
+.personalSlot{display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;gap:9px;align-items:center;padding:14px 0;border-bottom:1px solid #edf0ea}
+.personalSlot time{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:#284638}
+.personalSlot time small{display:block;font-size:9px;font-weight:400;color:#69796f}
+.clientAvatar{display:grid;place-items:center;background:#f0dce3;color:#88445d;width:30px;height:30px;border-radius:50%;font-size:12px;font-weight:700}
+.personalSlot:nth-child(3) .clientAvatar{background:#e2eee5;color:#24543d}
+.personalSlot:nth-child(4) .clientAvatar{background:#f2e9d8;color:#735b33}
+.clientInfo{display:grid;gap:3px;min-width:0}.clientInfo b{font-size:13px}.clientInfo>span{font-size:12px;color:#435b4c}.clientInfo small{font-size:10px;color:#6b786f}
+.confirmed,.pending{padding:5px 6px;border-radius:4px;font-size:9px;white-space:nowrap;font-weight:600}
+.confirmed{background:#e6f2e8;color:#225c3a}.pending{background:#f9efdc;color:#77551c}
+.scheduleFoot{display:flex;justify-content:space-between;align-items:center;font-size:10px;padding-top:14px;color:#6a786f;gap:8px}.scheduleFoot a{font-weight:700;color:#064b37}
+@media(min-width:901px) and (max-width:1120px){.hero .schedule{max-width:37%;padding:12px}.personalSlot{grid-template-columns:34px minmax(0,1fr) auto;gap:6px}.clientAvatar{display:none}.heroText{max-width:55%}}
+@media(max-width:900px){.hero .schedule{display:none}}
