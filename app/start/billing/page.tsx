@@ -1,0 +1,13 @@
+import Link from "next/link";
+import {cookies} from "next/headers";
+import {workspaceSession,money} from "../../../lib/workspace-api";
+import {checkoutCookie,decodeIntent,testConfigured} from "../../../lib/paystack-test";
+import {beginTest,verifyCheckout} from "./actions";
+import s from "../../owner/owner.module.css";
+export const dynamic="force-dynamic";
+export const metadata={title:"Subscription payments | Eezy",robots:{index:false,follow:false}};
+export default async function Billing({searchParams}:{searchParams:Promise<{message?:string;returned?:string}>}){
+ let session:Awaited<ReturnType<typeof workspaceSession>>;try{session=await workspaceSession()}catch{return <main className="content"><Link href="/start">Set up your business</Link></main>}
+ const q=await searchParams,configured=testConfigured(),sub=session.subscription,i=decodeIntent((await cookies()).get(checkoutCookie)?.value),own=i&&i.business===session.business.id&&i.user===session.userId;
+ return <main className={s.shell}><aside className={s.sidebar}><Link className="logo" href="/">eezy<span>.</span></Link><nav><Link href="/start/workspace">Dashboard</Link><Link href="/start/billing" className="nav active">Subscription payments</Link></nav></aside><section className={s.body}><header className={s.header}><div><p className="eyebrow">EEZY SUBSCRIPTION</p><h1>Billing.</h1><p>{session.business.name}</p></div></header><section className={s.panel}><h2>Your plan</h2>{sub?<><h3>{money(sub.monthly_kes)} / month</h3><p>{sub.plan} · {sub.status}{sub.current_period_end?" · Paid through "+sub.current_period_end:""}</p></>:<p>No subscription found.</p>}</section><section className={s.panel}><h2>Payment integration · test mode</h2><p>Sandbox checkout only. Test transactions do not renew subscriptions, count as revenue or collect real money. Live salon deposits remain manually reconciled.</p>{own&&i?.verified===true?<p role="status">Test payment verified by Paystack. Your real subscription has not changed.</p>:q.message==="pending"?<p role="status">Payment has not been confirmed. Check again later.</p>:q.message==="failed"?<p role="alert">Could not complete the test checkout. Check configuration and the existing transaction.</p>:null}{!configured?<p>Sandbox credentials have not been configured.</p>:own&&i&&!i.verified?<form action={verifyCheckout}><p>Test reference: {i.reference} · {money(i.amount/100)}</p><button className="button">Verify test payment</button></form>:sub?<form action={beginTest}><button className="button">Start sandbox checkout</button></form>:null}{q.returned&&<p>Returning from checkout is not proof of payment. Verify the transaction above.</p>}</section></section></main>
+}
