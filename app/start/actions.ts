@@ -1,32 +1,36 @@
 "use server";
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
-import {api} from "../../lib/owner-api";
+import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
 const COOKIE="eezy_technician_session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
 export async function register(form:FormData){
- let ok=false;
+ let result="register_failed";
  try{
-  const email=value(form,"email"),password=String(form.get("password")??"");
+  const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
   if(!email||email.length>254||password.length<10||password.length>1024)throw Error();
   await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password})});
-  ok=true;
- }catch{}
- redirect(ok?"/login?message=registered":"/signup?message=register_failed");
+  result="registered";
+ }catch(err){if(err instanceof ApiError){if(err.status===429)result="rate_limit";else if(err.code==="signup_disabled")result="signup_disabled";else if(err.code==="weak_password")result="weak_password";else if(err.status>=500||err.code==="invalid_api_key"||err.status===401)result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
+ redirect(result==="registered"?"/login?message=registered":"/signup?message="+result);
 }
 export async function login(form:FormData){
- let ok=false;
+ let next="/login?message=login_failed";
  try{
-  const email=value(form,"email"),password=String(form.get("password")??"");
+  const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
   if(!email||email.length>254||!password||password.length>1024)throw Error();
-  const s=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
-  const user=await api<{email_confirmed_at?:string}>("/auth/v1/user",s.access_token);
-  if(!user.email_confirmed_at||!s.access_token||!(s.expires_in>0))throw Error();
-  (await cookies()).set(COOKIE,s.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/start",maxAge:Math.min(3600,s.expires_in)});
-  ok=true;
- }catch{}
- redirect(ok?"/start":"/login?message=login_failed");
+  const session=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
+  if(!session.access_token||!(session.expires_in>0))throw Error();
+  const user=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",session.access_token);
+  if(!user.email_confirmed_at){next="/login?message=email_unconfirmed"}else{
+   const members=await api<{user_id:string}[]>("/rest/v1/eezy_owners?select=user_id&limit=1",session.access_token);
+   const owner=members.some(m=>m.user_id===user.id);
+   (await cookies()).set(owner?OWNER_COOKIE:COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:owner?"/owner":"/start",maxAge:Math.min(3600,session.expires_in)});
+   next=owner?"/owner":"/start";
+  }
+ }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")next="/login?message=email_unconfirmed";else if(err.status===429)next="/login?message=rate_limit";else if(err.status>=500||err.code==="invalid_api_key")next="/login?message=auth_unavailable"}else if(err instanceof TypeError)next="/login?message=auth_unavailable"}
+ redirect(next);
 }
 export async function setup(form:FormData){
  let ok=false;
