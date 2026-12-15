@@ -28,7 +28,7 @@ export async function saveClient(f:FormData){await operate("clients",async s=>{
 })}
 export async function addBooking(f:FormData){await operate("appointments",async s=>{
  const date=str(f,"date"),time=str(f,"time");if(!validDate(date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error();
- return post(s,"rpc/eezy_create_appointment",{b:s.business.id,c:uuid(str(f,"client")),s:uuid(str(f,"service")),starts:date+"T"+time+":00+03:00"});
+ return post(s,"rpc/eezy_create_team_appointment",{b:s.business.id,c:uuid(str(f,"client")),s:uuid(str(f,"service")),starts:date+"T"+time+":00+03:00",worker:str(f,"worker")?uuid(str(f,"worker")):s.userId});
 })}
 export async function saveStatus(f:FormData){await operate("appointments",async s=>{
  const status=str(f,"status");if(!["requested","confirmed","completed","cancelled","no_show"].includes(status))throw Error();
