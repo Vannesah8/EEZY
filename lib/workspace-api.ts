@@ -1,0 +1,34 @@
+import {cookies} from "next/headers";
+import {api} from "./owner-api";
+export type Business={id:string;name:string;slug:string};
+export type Subscription={plan:string;status:string;monthly_kes:number;current_period_end:string|null};
+export type Service={id:string;name:string;minutes:number;price_kes:number;active:boolean};
+export type Client={id:string;name:string;phone:string;notes:string};
+export type Appointment={id:string;starts_at:string;ends_at:string;status:string};
+export type Detail={appointment_id:string;client_id:string;service_name:string;price_kes:number;deposit_kes:number};
+export type Entry={id:string;entry_date:string;kind:string;description:string;amount_kes:number};
+export const nairobiDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+export const money=(v:number)=>"KES "+new Intl.NumberFormat("en-KE").format(v);
+export async function workspaceSession(){
+ const token=(await cookies()).get("eezy_technician_session")?.value;
+ if(!token)throw Error("sign_in_required");
+ const u=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",token);
+ if(!u.email_confirmed_at)throw Error("sign_in_required");
+ const businesses=await api<Business[]>("/rest/v1/eezy_businesses?select=id,name,slug&technician_id=eq."+encodeURIComponent(u.id),token);
+ const business=businesses[0];if(!business)throw Error("setup_required");
+ const [subscription]=await api<Subscription[]>("/rest/v1/eezy_subscriptions?select=plan,status,monthly_kes,current_period_end&business_id=eq."+business.id,token);
+ const canOperate=subscription?.status==="trial"||(subscription?.status==="active"&&!!subscription.current_period_end&&subscription.current_period_end>=nairobiDate());
+ return {token,business,subscription,canOperate};
+}
+export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>){
+ const get=<T,>(table:string,fields:string,order:string,limit:number)=>api<T[]>("/rest/v1/"+table+"?business_id=eq."+s.business.id+"&select="+fields+"&order="+order+"&limit="+limit,s.token);
+ const [services,clients,appointments,details,entries,totals]=await Promise.all([
+ get<Service>("eezy_services","id,name,minutes,price_kes,active","name.asc",200),
+ get<Client>("eezy_clients","id,name,phone,notes","name.asc",200),
+ get<Appointment>("eezy_appointments","id,starts_at,ends_at,status","starts_at.desc",100),
+ get<Detail>("eezy_booking_details","appointment_id,client_id,service_name,price_kes,deposit_kes","appointment_id.asc",1000),
+ get<Entry>("eezy_cash_entries","id,entry_date,kind,description,amount_kes","entry_date.desc",100),
+ api<{income:number;expenses:number}>("/rest/v1/rpc/eezy_daily_totals",s.token,{method:"POST",body:JSON.stringify({b:s.business.id})})
+ ]);
+ return {services,clients,appointments,details,entries,totals};
+}
