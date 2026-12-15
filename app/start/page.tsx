@@ -1,0 +1,23 @@
+import Link from "next/link";
+import {cookies} from "next/headers";
+import {api,configured} from "../../lib/owner-api";
+import {register,login,setup,logout} from "./actions";
+export const dynamic="force-dynamic";
+const messages:Record<string,string>={registered:"Check your email to confirm your account, then return here to sign in.",register_failed:"Unable to register. Check your details or try signing in.",login_failed:"Unable to sign in. Check your email confirmation and credentials.",setup_done:"Your business and trial have been saved.",setup_failed:"Unable to save business. The booking name may be taken."};
+type Business={id:string;name:string;slug:string};
+type Subscription={plan:string;status:string;monthly_kes:number;current_period_end:string|null};
+export default async function Start({searchParams}:{searchParams:Promise<{message?:string}>}){
+ const q=await searchParams,message=typeof q.message==="string"?messages[q.message]:"";
+ let signed=false,business:Business|undefined,subscription:Subscription|undefined,loadFailed=false;
+ const token=(await cookies()).get("eezy_technician_session")?.value;
+ if(configured()&&token){try{
+  const user=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",token);
+  if(!user.email_confirmed_at)throw Error();
+  signed=true;
+  const businesses=await api<Business[]>("/rest/v1/eezy_businesses?select=id,name,slug&technician_id=eq."+encodeURIComponent(user.id),token);
+  business=businesses[0];
+  if(business){const rows=await api<Subscription[]>("/rest/v1/eezy_subscriptions?select=plan,status,monthly_kes,current_period_end&business_id=eq."+encodeURIComponent(business.id),token);subscription=rows[0]}
+ }catch{loadFailed=signed}}
+ return <main className="content" style={{margin:"auto",maxWidth:900,minHeight:"100vh"}}><Link className="logo" href="/">eezy<span>.</span></Link><p className="eyebrow">YOUR BEAUTY BUSINESS</p><h1>Make business easier.</h1>{message&&<p className="notice" role="status">{message}</p>}
+ {!configured()?<article className="panel"><h2>Registration is not open yet</h2><p>Eezy is preparing its secure database. You can still explore the demo using fictional data.</p><Link className="button" href="/dashboard">Explore demo</Link></article>:!signed?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,280px),1fr))",gap:16}}><article className="panel"><h2>Create an account</h2><form action={register}><label>Email<input name="email" type="email" required autoComplete="email"/></label><label>Password (10+ characters)<input name="password" type="password" minLength={10} required autoComplete="new-password"/></label><button className="button">Create account</button></form></article><article className="panel"><h2>Welcome back</h2><form action={login}><label>Email<input name="email" type="email" required autoComplete="username"/></label><label>Password<input name="password" type="password" required autoComplete="current-password"/></label><button className="button">Sign in</button></form></article></div>:<><article className="panel">{loadFailed?<p>Unable to load your business. Please try again.</p>:business&&subscription?<><h2>{business.name}</h2><p>Business handle: {business.slug}</p><div className="stat"><small>Subscription · {subscription.plan}</small><strong>{subscription.status}</strong><p>KES {subscription.monthly_kes} / month {subscription.current_period_end?" · Paid through "+subscription.current_period_end:""}</p></div><p className="notice">Your account is saved. Live appointment and client syncing is still in development; the demo is not connected to your account.</p><Link className="button secondary" href="/dashboard">Explore demo with fictional data</Link></>:<><h2>Set up your business</h2><p>Your trial starts here. No payment is collected.</p><form action={setup}><label>Business name<input name="name" maxLength={120} defaultValue={business?.name} required/></label><label>Business handle<input name="slug" placeholder="your-nail-studio" maxLength={64} defaultValue={business?.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" required/></label><button className="button">Set up business</button></form></>}</article><form action={logout}><button className="button secondary">Sign out</button></form></>}</main>;
+}
