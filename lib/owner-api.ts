@@ -2,14 +2,19 @@ import { cookies } from "next/headers";
 
 export const OWNER_COOKIE = "eezy_owner_session";
 
+// Public project URL and publishable key are safe to distribute; neither bypasses RLS.
+// Keep this fallback tied to EEZY so preview deployments cannot accidentally target another database.
+const projectUrl="https://hbzmrnwiokuzcddcspsi.supabase.co";
+const publicFallback="sb_publishable_sNs2bXlyEsSwFHWASNosGQ_nG4RtBBC";
 function config(){
-  const url=process.env.EEZY_SUPABASE_URL?.replace(/\/$/,"");
-  const key=process.env.EEZY_SUPABASE_PUBLISHABLE_KEY;
-  if(!url || !key) throw new Error("not_configured");
-  const parsed=new URL(url);
-  if(parsed.protocol!=="https:" || !parsed.hostname.endsWith(".supabase.co") || parsed.pathname!=="/" || parsed.search || parsed.hash) throw new Error("invalid_config");
-  if(!key.startsWith("sb_publishable_")) throw new Error("invalid_config");
+  const url=process.env.EEZY_SUPABASE_URL?.trim().replace(/\/$/,"") || projectUrl;
+  const envKey=process.env.EEZY_SUPABASE_PUBLISHABLE_KEY?.trim();
+  if(url!==projectUrl)throw new Error("invalid_config");
+  const key=envKey && /^sb_publishable_[A-Za-z0-9_-]+$/.test(envKey) ? envKey : publicFallback;
   return {url,key};
+}
+export class ApiError extends Error{
+  constructor(public status:number,public code:string){super("API request failed");this.name="ApiError";}
 }
 export function configured(){try{config();return true}catch{return false}}
 export async function api<T>(path:string, token?:string, init:RequestInit={}):Promise<T>{
@@ -19,7 +24,7 @@ export async function api<T>(path:string, token?:string, init:RequestInit={}):Pr
   headers.set("Content-Type","application/json");
   if(token) headers.set("Authorization","Bearer "+token);
   const response=await fetch(url+path,{...init,headers,cache:"no-store"});
-  if(!response.ok) throw new Error("request_failed");
+  if(!response.ok){let code="";try{const error=await response.json();code=String(error.error_code??error.code??"").slice(0,80)}catch{}throw new ApiError(response.status,code)}
   const body=await response.text();
   return body ? JSON.parse(body) as T : undefined as T;
 }
