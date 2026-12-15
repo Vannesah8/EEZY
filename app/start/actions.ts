@@ -13,7 +13,7 @@ export async function register(form:FormData){
   await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password})});
   ok=true;
  }catch{}
- go(ok?"registered":"register_failed");
+ redirect(ok?"/login?message=registered":"/signup?message=register_failed");
 }
 export async function login(form:FormData){
  let ok=false;
@@ -26,7 +26,7 @@ export async function login(form:FormData){
   (await cookies()).set(COOKIE,s.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/start",maxAge:Math.min(3600,s.expires_in)});
   ok=true;
  }catch{}
- go(ok?"signed_in":"login_failed");
+ redirect(ok?"/start":"/login?message=login_failed");
 }
 export async function setup(form:FormData){
  let ok=false;
@@ -42,5 +42,5 @@ export async function logout(){
  const jar=await cookies(),token=jar.get(COOKIE)?.value;
  if(token){try{await api("/auth/v1/logout?scope=local",token,{method:"POST"})}catch{}}
  jar.set(COOKIE,"",{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/start",maxAge:0});
- go("signed_out");
+ redirect("/login?message=signed_out");
 }
