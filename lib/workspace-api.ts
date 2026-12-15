@@ -22,13 +22,15 @@ export async function workspaceSession(){
 }
 export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>){
  const get=<T,>(table:string,fields:string,order:string,limit:number)=>api<T[]>("/rest/v1/"+table+"?business_id=eq."+s.business.id+"&select="+fields+"&order="+order+"&limit="+limit,s.token);
- const [services,clients,appointments,details,entries,totals]=await Promise.all([
+ const [services,clients,appointments,details,entries,totals,hours,blocked]=await Promise.all([
  get<Service>("eezy_services","id,name,minutes,price_kes,active","name.asc",200),
  get<Client>("eezy_clients","id,name,phone,notes","name.asc",200),
  get<Appointment>("eezy_appointments","id,starts_at,ends_at,status","starts_at.desc",100),
  get<Detail>("eezy_booking_details","appointment_id,client_id,service_name,price_kes,deposit_kes","appointment_id.asc",1000),
  get<Entry>("eezy_cash_entries","id,entry_date,kind,description,amount_kes","entry_date.desc",100),
- api<{income:number;expenses:number}>("/rest/v1/rpc/eezy_daily_totals",s.token,{method:"POST",body:JSON.stringify({b:s.business.id})})
+ api<{income:number;expenses:number;appointments:number}>("/rest/v1/rpc/eezy_daily_totals",s.token,{method:"POST",body:JSON.stringify({b:s.business.id})}),
+ get<{weekday:number;is_open:boolean;opens_at:string;closes_at:string}>("eezy_working_hours","weekday,is_open,opens_at,closes_at","weekday.asc",7),
+ get<{blocked_date:string}>("eezy_blocked_dates","blocked_date","blocked_date.desc",365)
  ]);
- return {services,clients,appointments,details,entries,totals};
+ return {services,clients,appointments,details,entries,totals,hours,blocked};
 }
