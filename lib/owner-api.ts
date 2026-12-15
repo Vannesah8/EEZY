@@ -8,7 +8,7 @@ function config(){
   if(!url || !key) throw new Error("not_configured");
   const parsed=new URL(url);
   if(parsed.protocol!=="https:" || !parsed.hostname.endsWith(".supabase.co") || parsed.pathname!=="/" || parsed.search || parsed.hash) throw new Error("invalid_config");
-  if(key.startsWith("sb_secret_")) throw new Error("invalid_config");
+  if(!key.startsWith("sb_publishable_")) throw new Error("invalid_config");
   return {url,key};
 }
 export function configured(){try{config();return true}catch{return false}}
