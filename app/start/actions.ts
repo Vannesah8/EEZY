@@ -5,6 +5,7 @@ import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
 const COOKIE="eezy_technician_session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
+const safeNext=(v:string)=>{try{const u=new URL(v,"https://eezy.invalid");return v.startsWith("/")&&u.origin==="https://eezy.invalid"&&(/^\/start\/book\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(u.pathname)||u.pathname==="/start/customer")?u.pathname+u.search:""}catch{return ""}};
 export async function register(form:FormData){
  let result="register_failed";
  try{
@@ -13,7 +14,7 @@ export async function register(form:FormData){
   await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password})});
   result="registered";
  }catch(err){if(err instanceof ApiError){if(err.status===429)result="rate_limit";else if(err.code==="signup_disabled")result="signup_disabled";else if(err.code==="weak_password")result="weak_password";else if(err.status>=500||err.code==="invalid_api_key"||err.status===401)result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
- redirect(result==="registered"?"/login?message=registered":"/signup?message="+result);
+ const back=safeNext(value(form,"next"));redirect((result==="registered"?"/login?message=registered":"/signup?message="+result)+(back?"&next="+encodeURIComponent(back):""));
 }
 export async function login(form:FormData){
  let next="/login?message=login_failed";
@@ -27,10 +28,10 @@ export async function login(form:FormData){
    const members=await api<{user_id:string}[]>("/rest/v1/eezy_owners?select=user_id&limit=1",session.access_token);
    const owner=members.some(m=>m.user_id===user.id);
    (await cookies()).set(owner?OWNER_COOKIE:COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:owner?"/owner":"/start",maxAge:Math.min(3600,session.expires_in)});
-   next=owner?"/owner":"/start";
+   next=owner?"/owner":safeNext(value(form,"next"))||"/start";
   }
  }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")next="/login?message=email_unconfirmed";else if(err.status===429)next="/login?message=rate_limit";else if(err.status>=500||err.code==="invalid_api_key")next="/login?message=auth_unavailable"}else if(err instanceof TypeError)next="/login?message=auth_unavailable"}
- redirect(next);
+ const back=safeNext(value(form,"next"));redirect(next.startsWith("/login?")&&back?next+"&next="+encodeURIComponent(back):next);
 }
 export async function setup(form:FormData){
  let ok=false;
