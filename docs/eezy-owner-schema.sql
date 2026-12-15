@@ -1,4 +1,4 @@
--- Apply only to the dedicated EEZY Supabase project, never FAZOO.
+-- Apply only to the dedicated EEZY Supabase project.
 begin;
 create table public.eezy_owners (
   user_id uuid primary key references auth.users(id) on delete cascade
