@@ -1,24 +1,29 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { api, OWNER_COOKIE, ownerToken } from "../../lib/owner-api";
+import { api, ApiError, OWNER_COOKIE, ownerToken } from "../../lib/owner-api";
 
 const field=(form:FormData,key:string)=>String(form.get(key)??"").trim();
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const day=/^\d{4}-\d{2}-\d{2}$/;
 const go=(message:string)=>redirect("/owner?message="+encodeURIComponent(message));
 export async function signIn(form:FormData){
-  let ok=false;
+  let result="sign_in_failed";
   try{
-    const email=field(form,"email"), password=String(form.get("password")??"");
+    const email=field(form,"email").toLowerCase(), password=String(form.get("password")??"");
     if(!email || email.length>254 || !password || password.length>1024)throw Error();
     const session=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
+    if(!session.access_token || !(session.expires_in>0))throw Error();
+    const user=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",session.access_token);
     const members=await api<{user_id:string}[]>("/rest/v1/eezy_owners?select=user_id&limit=1",session.access_token);
-    if(members.length!==1 || !session.access_token || !(session.expires_in>0))throw Error();
-    (await cookies()).set(OWNER_COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/owner",maxAge:Math.min(session.expires_in,3600)});
-    ok=true;
-  }catch{}
-  go(ok?"signed_in":"sign_in_failed");
+    if(!user.email_confirmed_at)result="email_unconfirmed";
+    else if(!members.some(m=>m.user_id===user.id))result="not_owner";
+    else{
+      (await cookies()).set(OWNER_COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/owner",maxAge:Math.min(session.expires_in,3600)});
+      result="signed_in";
+    }
+  }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")result="email_unconfirmed";else if(err.status===429)result="rate_limit";else if(err.status>=500||err.code==="invalid_api_key")result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
+  go(result);
 }
 export async function signOut(){
  const jar=await cookies(),token=jar.get(OWNER_COOKIE)?.value;
