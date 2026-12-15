@@ -20,8 +20,8 @@ export async function api<T>(path:string, token?:string, init:RequestInit={}):Pr
   if(token) headers.set("Authorization","Bearer "+token);
   const response=await fetch(url+path,{...init,headers,cache:"no-store"});
   if(!response.ok) throw new Error("request_failed");
-  if(response.status===204)return undefined as T;
-  return await response.json() as T;
+  const body=await response.text();
+  return body ? JSON.parse(body) as T : undefined as T;
 }
 export async function ownerToken(){
   const token=(await cookies()).get(OWNER_COOKIE)?.value;
