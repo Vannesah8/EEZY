@@ -7,7 +7,7 @@ export const dynamic="force-dynamic";
 export const metadata={title:"EEZY | Owner console",robots:{index:false,follow:false}};
 const kes=(n:number)=>"KES "+new Intl.NumberFormat("en-KE").format(n);
 const localDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const messages:Record<string,string>={sign_in_failed:"Unable to sign in. Check your credentials and owner permissions.",subscription_saved:"Subscription saved.",save_failed:"Unable to save subscription. Check the period end and try again.",payment_saved:"Payment recorded. Subscription status is managed separately.",payment_failed:"Unable to record payment. Check the date, amount and whether the reference already exists."};
+const messages:Record<string,string>={sign_in_failed:"Unable to sign in. Check your email and password.",not_owner:"This account is not authorised for platform administration.",email_unconfirmed:"Verify your email before signing in.",rate_limit:"Too many attempts. Try again later.",auth_unavailable:"Authentication is temporarily unavailable. Contact support.",subscription_saved:"Subscription saved.",save_failed:"Unable to save subscription. Check the period end and try again.",payment_saved:"Payment recorded. Subscription status is managed separately.",payment_failed:"Unable to record payment. Check the date, amount and whether the reference already exists."};
 export default async function Owner({searchParams}:{searchParams:Promise<{q?:string;message?:string}>}){
  const query=await searchParams,search=typeof query.q==="string"?query.q.slice(0,120):"",message=typeof query.message==="string"?messages[query.message]:"";
  let data:OwnerSnapshot|undefined,loadFailed=false,authorized=false;
