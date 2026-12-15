@@ -1,0 +1,3 @@
+import {ImageResponse} from "next/og";
+export const runtime="nodejs";
+export async function GET(_req:Request,{params}:{params:Promise<{size:string}>}){const {size}=await params;const n=Number(size);if(![180,192,512].includes(n))return new Response("Not found",{status:404});return new ImageResponse(<div style={{display:"flex",width:"100%",height:"100%",alignItems:"center",justifyContent:"center",background:"#064b37",color:"#fff",fontSize:n*.64,fontWeight:700,letterSpacing:-n*.06}}><span>e</span><span style={{color:"#efbfd0"}}>.</span></div>,{width:n,height:n,headers:{"Cache-Control":"public, max-age=86400"}})}

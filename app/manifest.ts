@@ -1,0 +1,2 @@
+import type {MetadataRoute} from "next";
+export default function manifest():MetadataRoute.Manifest{return {id:"/",name:"EEZY | Beauty made easy",short_name:"EEZY",description:"Beauty booking and business management",start_url:"/start",scope:"/",display:"standalone",background_color:"#ffffff",theme_color:"#064b37",icons:[{src:"/app-icon/192",sizes:"192x192",type:"image/png",purpose:"any"},{src:"/app-icon/512",sizes:"512x512",type:"image/png",purpose:"any"},{src:"/app-icon/512?maskable=1",sizes:"512x512",type:"image/png",purpose:"maskable"}]}}
