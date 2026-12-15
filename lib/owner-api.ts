@@ -16,6 +16,12 @@ function config(){
 export class ApiError extends Error{
   constructor(public status:number,public code:string){super("API request failed");this.name="ApiError";}
 }
+export async function storageRequest(path:string, token?:string, init:RequestInit={}){
+ const {url,key}=config(),headers=new Headers(init.headers);
+ headers.set("apikey",key);
+ if(token)headers.set("Authorization","Bearer "+token);
+ return fetch(url+"/storage/v1/"+path,{...init,headers,cache:"no-store"});
+}
 export function configured(){try{config();return true}catch{return false}}
 export async function api<T>(path:string, token?:string, init:RequestInit={}):Promise<T>{
   const {url,key}=config();
