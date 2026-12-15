@@ -52,3 +52,13 @@ export async function recordPayment(form:FormData){
  }catch{}
  go(ok?"payment_saved":"payment_failed");
 }
+
+export async function reconcilePayment(form:FormData){
+ let ok=false;
+ try{
+ const token=await ownerToken(),business=field(form,"business"),reference=field(form,"reference").toUpperCase(),received=field(form,"received_on"),amount=Number(field(form,"amount"));
+ if(!uuid.test(business)||![200,500].includes(amount)||!day.test(received)||!(/^[A-Z0-9][A-Z0-9_-]{2,79}$/).test(reference)||form.get("verified")!=="on")throw Error();
+ await api("/rest/v1/rpc/eezy_reconcile_subscription",token,{method:"POST",body:JSON.stringify({b:business,amount,receipt_ref:reference,received})});ok=true;
+ }catch{}
+ go(ok?"renewal_saved":"renewal_failed");
+}

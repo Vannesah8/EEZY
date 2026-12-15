@@ -17,7 +17,7 @@ export async function workspaceSession(){
  const businesses=await api<Business[]>("/rest/v1/eezy_businesses?select=id,name,slug&technician_id=eq."+encodeURIComponent(u.id),token);
  const business=businesses[0];if(!business)throw Error("setup_required");
  const [subscription]=await api<Subscription[]>("/rest/v1/eezy_subscriptions?select=plan,status,monthly_kes,current_period_end&business_id=eq."+business.id,token);
- const canOperate=subscription?.status==="trial"||(subscription?.status==="active"&&!!subscription.current_period_end&&subscription.current_period_end>=nairobiDate());
+ const canOperate=!!subscription&&["trial","active"].includes(subscription.status)&&!!subscription.current_period_end&&subscription.current_period_end>=nairobiDate();
  return {token,business,subscription,canOperate,userId:u.id};
 }
 export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>){
