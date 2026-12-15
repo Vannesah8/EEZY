@@ -39,3 +39,19 @@ export async function addCash(f:FormData){await operate("finances",async s=>{
  const entry_date=str(f,"date"),kind=str(f,"kind");if(!validDate(entry_date)||entry_date>nairobiDate()||!["income","expense"].includes(kind))throw Error();
  return post(s,"eezy_cash_entries",{business_id:s.business.id,entry_date,kind,amount_kes:integer(f,"amount",1,10000000),description:txt(f,"description",150)});
 })}
+
+export async function saveHours(f:FormData){await operate("settings",async s=>{
+ const w=integer(f,"weekday",0,6),opening=str(f,"opening"),closing=str(f,"closing");
+ const valid=(v:string)=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+ if(!valid(opening)||!valid(closing)||opening>=closing)throw Error();
+ return post(s,"rpc/eezy_save_hours",{b:s.business.id,w,o:str(f,"open")==="true",opening,closing});
+})}
+export async function blockDate(f:FormData){await operate("settings",async s=>{
+ const blocked_date=str(f,"date");if(!validDate(blocked_date)||blocked_date<nairobiDate())throw Error();
+ return post(s,"eezy_blocked_dates",{business_id:s.business.id,blocked_date});
+})}
+export async function unblockDate(f:FormData){await operate("settings",async s=>{
+ const date=str(f,"date");if(!validDate(date))throw Error();
+ const rows=await api<unknown[]>("/rest/v1/eezy_blocked_dates?business_id=eq."+s.business.id+"&blocked_date=eq."+date,s.token,{method:"DELETE",headers:{Prefer:"return=representation"}});
+ if(rows.length!==1)throw Error();
+})}
