@@ -16,6 +16,14 @@ export async function register(form:FormData){
  }catch(err){if(err instanceof ApiError){if(err.status===429)result="rate_limit";else if(err.code==="signup_disabled")result="signup_disabled";else if(err.code==="weak_password")result="weak_password";else if(err.status>=500||err.code==="invalid_api_key"||err.status===401)result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
  const back=safeNext(value(form,"next"));redirect((result==="registered"?"/login?message=registered":"/signup?message="+result)+(back?"&next="+encodeURIComponent(back):""));
 }
+export async function resendVerification(form:FormData){
+ const email=value(form,"email").toLowerCase(),back=safeNext(value(form,"next"));
+ // Do not disclose whether an address belongs to an existing or confirmed account.
+ if(email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+  try{await api("/auth/v1/resend",undefined,{method:"POST",body:JSON.stringify({type:"signup",email})})}catch{}
+ }
+ redirect("/login?message=verification_requested"+(back?"&next="+encodeURIComponent(back):""));
+}
 export async function login(form:FormData){
  let next="/login?message=login_failed";
  try{
