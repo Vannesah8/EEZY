@@ -29,7 +29,7 @@ export async function api<T>(path:string, token?:string, init:RequestInit={}):Pr
   headers.set("apikey",key);
   headers.set("Content-Type","application/json");
   if(token) headers.set("Authorization","Bearer "+token);
-  const response=await fetch(url+path,{...init,headers,cache:"no-store",redirect:"error",signal:init.signal??AbortSignal.timeout(15000)});
+  let response:Response;try{response=await fetch(url+path,{...init,headers,cache:"no-store",redirect:"error",signal:init.signal??AbortSignal.timeout(15000)})}catch{throw new ApiError(503,"network_unavailable")}
   if(!response.ok){let code="";try{const error=await response.json();code=String(error.error_code??error.code??"").slice(0,80)}catch{}throw new ApiError(response.status,code)}
   const body=await response.text();
   return body ? JSON.parse(body) as T : undefined as T;

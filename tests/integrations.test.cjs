@@ -1,0 +1,82 @@
+const assert=require("node:assert/strict");
+const {test}=require("node:test");
+const fs=require("node:fs"),path=require("node:path"),ts=require("typescript"),{createRequire}=require("node:module"),{createHmac}=require("node:crypto");
+const root=path.resolve(__dirname,"..");
+// Execute the actual TS modules with isolated test doubles and no live network.
+function load(file,mocks={}){
+ const full=path.join(root,file),source=fs.readFileSync(full,"utf8");
+ const result=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},reportDiagnostics:true,fileName:full});
+ assert.equal(result.diagnostics?.filter(d=>d.category===ts.DiagnosticCategory.Error).length??0,0);
+ const mod={exports:{}},local=createRequire(full);
+ new Function("module","exports","require",result.outputText)(mod,mod.exports,id=>id==="server-only"?{}:Object.hasOwn(mocks,id)?mocks[id]:local(id));
+ return mod.exports;
+}
+async function isolated(env,fn){
+ const original=Object.fromEntries(Object.keys(env).map(k=>[k,process.env[k]])),fetch=global.fetch;
+ for(const [k,v] of Object.entries(env)){if(v===null)delete process.env[k];else process.env[k]=v}
+ global.fetch=async()=>{throw Error("Unexpected network request")};
+ try{return await fn()}finally{global.fetch=fetch;for(const [k,v] of Object.entries(original)){if(v===undefined)delete process.env[k];else process.env[k]=v}}
+}
+const mockResponse=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
+test("CSV quotes fields and prevents formula injection; dates are validated",()=>{
+ const {csvCell,csv,exportDate,exportRange,nextDay}=load("lib/csv.ts");
+ for(const value of ["=HYPERLINK()"," +1","-1","@SUM(1)","\tvalue","\nvalue"])assert.ok(csvCell(value).startsWith("\"'"));
+ assert.equal(csvCell(-1),'"-1"');assert.equal(csvCell('a,"b"'),'"a,""b"""');
+ assert.ok(csv([["one","two"]]).includes('"one","two"\r\n'));
+ assert.equal(exportDate("2026-02-30"),false);assert.equal(exportDate("2024-02-29"),true);assert.equal(nextDay("2026-12-31"),"2027-01-01");assert.equal(exportRange("2026-01-01","2027-01-02"),false);
+});
+test("Daraja sandbox sends only the configured test number and checks matching IDs",()=>isolated({EEZY_DARAJA_SANDBOX_KEY:"mock-key",EEZY_DARAJA_SANDBOX_SECRET:"mock-secret",EEZY_DARAJA_SANDBOX_PASSKEY:"mock-passkey",EEZY_DARAJA_TEST_PHONE:"254700000001",EEZY_DARAJA_TESTER_EMAIL:"test@example.invalid",EEZY_SITE_URL:"https://eezy-venntech.vercel.app"},async()=>{
+ const d=load("lib/daraja-test.ts");let checkoutBody;
+ global.fetch=async(url,init)=>{assert.ok(String(url).startsWith("https://sandbox.safaricom.co.ke/"));if(String(url).includes("/oauth/"))return mockResponse({access_token:"mock-token"});checkoutBody=JSON.parse(init.body);return mockResponse({ResponseCode:"0",CheckoutRequestID:"test-checkout",MerchantRequestID:"test-merchant"})};
+ const i=await d.initializeDaraja("business","user",500);assert.equal(i.amount,500);assert.equal(checkoutBody.Amount,500);assert.equal(checkoutBody.PartyA,"254700000001");assert.equal(checkoutBody.PartyB,"174379");assert.equal(checkoutBody.TransactionType,"CustomerPayBillOnline");assert.equal(d.isDarajaTester("other@example.invalid"),false);
+ assert.equal(d.decodeDaraja(d.encodeDaraja(i)).checkoutId,i.checkoutId);assert.equal(d.decodeDaraja(d.encodeDaraja(i)+"x"),null);
+ global.fetch=async(url)=>String(url).includes("/oauth/")?mockResponse({access_token:"mock-token"}):mockResponse({ResponseCode:"0",CheckoutRequestID:i.checkoutId,MerchantRequestID:"wrong",ResultCode:"0"});
+ assert.equal(await d.queryDaraja(i),"pending");
+ global.fetch=async(url)=>String(url).includes("/oauth/")?mockResponse({access_token:"mock-token"}):mockResponse({ResponseCode:"0",CheckoutRequestID:i.checkoutId,MerchantRequestID:i.merchantId,ResultCode:"0"});
+ assert.equal(await d.queryDaraja(i),"verified");
+ await assert.rejects(()=>d.initializeDaraja("b","u",1));
+}));
+test("Paystack checks exact test domain, reference, amount and currency",()=>isolated({EEZY_PAYSTACK_TEST_SECRET_KEY:"sk_test_mockkey",EEZY_SITE_URL:"https://eezy-venntech.vercel.app"},async()=>{
+ const p=load("lib/paystack-test.ts");
+ global.fetch=async(url,init)=>{const data=JSON.parse(init.body);assert.equal(data.amount,50000);return mockResponse({status:true,data:{authorization_url:"https://checkout.paystack.com/mock",reference:data.reference}})};
+ const start=await p.initializeTest("b","u","test@example.invalid",500),i=p.decodeIntent(start.intent);assert.ok(i);assert.equal(p.decodeIntent(start.intent+"x"),null);
+ const reply={domain:"test",reference:i.reference,amount:i.amount,currency:"KES",status:"success"};
+ global.fetch=async()=>mockResponse({status:true,data:{...reply,domain:"live"}});await assert.rejects(()=>p.verifyTest(i));
+ global.fetch=async()=>mockResponse({status:true,data:{...reply,amount:1}});await assert.rejects(()=>p.verifyTest(i));
+ global.fetch=async()=>mockResponse({status:true,data:reply});assert.equal(await p.verifyTest(i),true);
+}));
+test("Private integration API rejects public key and arbitrary RPC; secret stays server-side",()=>isolated({EEZY_SERVER_SECRET_KEY:"sb_publishable_mock_public_key"},async()=>{
+ const api=load("lib/service-api.ts");assert.equal(api.serviceConfigured(),false);await assert.rejects(()=>api.serviceRpc("eezy_claim_whatsapp"));
+ process.env.EEZY_SERVER_SECRET_KEY="sb_secret_mock_test_only_key_1234567890";
+ assert.equal(api.serviceConfigured(),true);await assert.rejects(()=>api.serviceRpc("unlisted_rpc"));
+ global.fetch=async(url,init)=>{assert.match(String(url),/^https:\/\/hbzmrnwiokuzcddcspsi\.supabase\.co\/rest\/v1\/rpc\/eezy_claim_whatsapp$/);assert.equal(init.headers.apikey,process.env.EEZY_SERVER_SECRET_KEY);assert.equal(init.headers.Authorization,undefined);assert.equal(init.redirect,"error");return mockResponse([])};
+ assert.deepEqual(await api.serviceRpc("eezy_claim_whatsapp"),[]);
+}));
+test("WhatsApp requires activation, validates recipient and sends an approved template shape",()=>isolated({EEZY_WHATSAPP_ENABLED:"false",EEZY_WHATSAPP_API_VERSION:"v27.0",EEZY_WHATSAPP_PHONE_NUMBER_ID:"123456789",EEZY_WHATSAPP_ACCESS_TOKEN:"mock-token",EEZY_WHATSAPP_TEMPLATE_LANGUAGE:"en_US",EEZY_WHATSAPP_CONFIRM_TEMPLATE:"eezy_booking_confirmed",EEZY_WHATSAPP_REMINDER_TEMPLATE:"eezy_appointment_reminder"},async()=>{
+ const w=load("lib/whatsapp-dispatch.ts");assert.throws(()=>w.whatsappConfig());const raw='{"object":"whatsapp_business_account"}',secret="mock-secret";
+ const sig="sha256="+createHmac("sha256",secret).update(raw).digest("hex");assert.equal(w.signatureValid(raw,sig,secret),true);assert.equal(w.signatureValid(raw+" ",sig,secret),false);
+ process.env.EEZY_WHATSAPP_ENABLED="true";
+ const dest={phone:"+15550100000",business:"Test salon",startsAt:"2026-12-20T07:00:00Z",kind:"appointment_reminder"};
+ await assert.rejects(()=>w.sendTemplate({...dest,phone:"wrong"}));
+ global.fetch=async(url,init)=>{assert.equal(url,"https://graph.facebook.com/v27.0/123456789/messages");const body=JSON.parse(init.body);assert.equal(body.to,"15550100000");assert.equal(body.template.name,"eezy_appointment_reminder");assert.equal(body.template.components[0].parameters.length,2);return mockResponse({messages:[{id:"mock-message-id"}]})};
+ assert.equal(await w.sendTemplate(dest),"mock-message-id");
+}));
+test("WhatsApp dispatch rejects unauthorized callers without claiming jobs",()=>isolated({EEZY_WHATSAPP_DISPATCH_SECRET:"x".repeat(40)},async()=>{
+ let claims=0;const route=load("app/api/internal/whatsapp/dispatch/route.ts",{"../../../../../lib/service-api":{serviceConfigured:()=>true,serviceRpc:async()=>{claims++;return []}},"../../../../../lib/whatsapp-dispatch":{equalSecret:(a,b)=>a===b,whatsappConfig:()=>{throw Error()},sendTemplate:async()=>{throw Error()}}});
+ assert.equal((await route.POST(new Request("https://eezy.invalid",{method:"POST"}))).status,401);
+ assert.equal((await route.POST(new Request("https://eezy.invalid",{method:"POST",headers:{authorization:"Bearer "+"x".repeat(40)}}))).status,503);assert.equal(claims,0);
+}));
+test("Webhook checks HMAC and ignores status events from another phone ID",()=>isolated({EEZY_WHATSAPP_APP_SECRET:"mock-secret",EEZY_WHATSAPP_PHONE_NUMBER_ID:"123456789"},async()=>{
+ const w=load("lib/whatsapp-dispatch.ts");const calls=[];
+ const route=load("app/api/webhooks/whatsapp/route.ts",{"../../../../lib/service-api":{serviceConfigured:()=>true,serviceRpc:async(name,args)=>calls.push({name,args})},"../../../../lib/whatsapp-dispatch":w});
+ const raw=JSON.stringify({object:"whatsapp_business_account",entry:[{changes:[{field:"messages",value:{metadata:{phone_number_id:"other"},statuses:[{id:"wrong",status:"read"}]}},{field:"messages",value:{metadata:{phone_number_id:"123456789"},statuses:[{id:"right",status:"delivered"}]}}]}]});
+ assert.equal((await route.POST(new Request("https://eezy.invalid",{method:"POST",body:raw}))).status,403);
+ const sig="sha256="+createHmac("sha256","mock-secret").update(raw).digest("hex");assert.equal((await route.POST(new Request("https://eezy.invalid",{method:"POST",body:raw,headers:{"x-hub-signature-256":sig}}))).status,200);
+ assert.deepEqual(calls,[{name:"eezy_record_whatsapp_status",args:{message_id:"right",outcome:"delivered"}}]);
+}));
+test("Workspace only requests details for the selected appointments and loads missing clients",async()=>{
+ const requests=[];const rows={eezy_services:[],eezy_clients:[{id:"known",name:"Known"}],eezy_appointments:[{id:"booking-id"}],eezy_booking_details:[{appointment_id:"booking-id",client_id:"missing"}],eezy_cash_entries:[],eezy_working_hours:[],eezy_blocked_dates:[],eezy_team_members:[]};
+ const ws=load("lib/workspace-api.ts",{"next/headers":{},"./owner-api":{api:async(url)=>{requests.push(url);const table=url.split("?")[0].split("/").pop();if(table==="eezy_daily_totals")return {income:0,expenses:0,appointments:1};if(table==="eezy_clients"&&url.includes("id=in."))return [{id:"missing",name:"Missing"}];return rows[table]??[]}}});
+ const data=await ws.workspaceData({business:{id:"tenant"},token:"test"});assert.equal(data.clients.length,2);
+ const query=new URL("https://test.invalid"+requests.find(x=>x.includes("eezy_booking_details"))).searchParams;assert.equal(query.get("appointment_id"),"in.(booking-id)");assert.equal(query.get("business_id"),"eq.tenant");
+});

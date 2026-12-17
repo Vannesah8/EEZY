@@ -20,9 +20,11 @@ export async function workspaceSession(){
  const canOperate=!!subscription&&["trial","active"].includes(subscription.status)&&!!subscription.current_period_end&&subscription.current_period_end>=nairobiDate();
  return {token,business,subscription,canOperate,userId:u.id};
 }
-export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>){
+export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>,overview=false){
  const get=<T,>(table:string,fields:string,order:string,limit:number)=>api<T[]>("/rest/v1/"+table+"?business_id=eq."+s.business.id+"&select="+fields+"&order="+order+"&limit="+limit,s.token);
- const appointmentsPromise=get<Appointment>("eezy_appointments","id,assigned_to,starts_at,ends_at,status","starts_at.desc",100);
+ const today=nairobiDate(),tomorrow=new Date(Date.parse(today+"T00:00:00Z")+86400000).toISOString().slice(0,10);
+ const p=new URLSearchParams({business_id:"eq."+s.business.id,select:"id,assigned_to,starts_at,ends_at,status",order:"starts_at.asc",limit:"100"});p.append("starts_at","gte."+today+"T00:00:00+03:00");p.append("starts_at","lt."+tomorrow+"T00:00:00+03:00");
+ const appointmentsPromise=overview?api<Appointment[]>("/rest/v1/eezy_appointments?"+p,s.token):get<Appointment>("eezy_appointments","id,assigned_to,starts_at,ends_at,status","starts_at.desc",100);
  const detailsPromise=appointmentsPromise.then(rows=>rows.length?api<Detail[]>("/rest/v1/eezy_booking_details?"+new URLSearchParams({business_id:"eq."+s.business.id,select:"appointment_id,client_id,service_name,price_kes,required_deposit_kes,deposit_kes,look_id,look_title",appointment_id:"in.("+rows.map(a=>a.id).join(",")+")",limit:"100"}),s.token):[]);
  const [services,initialClients,appointments,details,entries,totals,hours,blocked,team]=await Promise.all([
  get<Service>("eezy_services","id,name,minutes,price_kes,required_deposit_kes,active","name.asc",200),
