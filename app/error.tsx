@@ -1,0 +1,3 @@
+"use client";
+import Link from "next/link";
+export default function ErrorScreen({reset}:{error:Error&{digest?:string};reset:()=>void}){return <main className="content eezy-launch-panel"><Link className="logo" href="/">eezy<span>.</span></Link><section className="panel" role="alert"><h1>Something went wrong.</h1><p>Your records are not estimated or changed by this screen. Try loading the page again. If you were submitting a payment or booking, check the existing record before retrying.</p><div className="eezy-actions"><button className="button" onClick={reset}>Try again</button><Link className="button secondary" href="/start">Go to my account</Link></div></section></main>}

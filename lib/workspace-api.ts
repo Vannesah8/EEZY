@@ -22,16 +22,21 @@ export async function workspaceSession(){
 }
 export async function workspaceData(s:Awaited<ReturnType<typeof workspaceSession>>){
  const get=<T,>(table:string,fields:string,order:string,limit:number)=>api<T[]>("/rest/v1/"+table+"?business_id=eq."+s.business.id+"&select="+fields+"&order="+order+"&limit="+limit,s.token);
- const [services,clients,appointments,details,entries,totals,hours,blocked,team]=await Promise.all([
+ const appointmentsPromise=get<Appointment>("eezy_appointments","id,assigned_to,starts_at,ends_at,status","starts_at.desc",100);
+ const detailsPromise=appointmentsPromise.then(rows=>rows.length?api<Detail[]>("/rest/v1/eezy_booking_details?"+new URLSearchParams({business_id:"eq."+s.business.id,select:"appointment_id,client_id,service_name,price_kes,required_deposit_kes,deposit_kes,look_id,look_title",appointment_id:"in.("+rows.map(a=>a.id).join(",")+")",limit:"100"}),s.token):[]);
+ const [services,initialClients,appointments,details,entries,totals,hours,blocked,team]=await Promise.all([
  get<Service>("eezy_services","id,name,minutes,price_kes,required_deposit_kes,active","name.asc",200),
  get<Client>("eezy_clients","id,name,phone,notes","name.asc",200),
- get<Appointment>("eezy_appointments","id,assigned_to,starts_at,ends_at,status","starts_at.desc",100),
- get<Detail>("eezy_booking_details","appointment_id,client_id,service_name,price_kes,required_deposit_kes,deposit_kes,look_id,look_title","appointment_id.asc",1000),
+ appointmentsPromise,
+ detailsPromise,
  get<Entry>("eezy_cash_entries","id,entry_date,kind,description,amount_kes","entry_date.desc",100),
  api<{income:number;expenses:number;appointments:number}>("/rest/v1/rpc/eezy_daily_totals",s.token,{method:"POST",body:JSON.stringify({b:s.business.id})}),
  get<{weekday:number;is_open:boolean;opens_at:string;closes_at:string}>("eezy_working_hours","weekday,is_open,opens_at,closes_at","weekday.asc",7),
  get<{blocked_date:string}>("eezy_blocked_dates","blocked_date","blocked_date.desc",365),
  get<{user_id:string;display_name:string;status:string}>("eezy_team_members","user_id,display_name,status","display_name.asc",200)
  ]);
+ const known=new Set(initialClients.map(c=>c.id)),missing=[...new Set(details.map(d=>d.client_id).filter(id=>!known.has(id)))];
+ const linked=missing.length?await api<Client[]>("/rest/v1/eezy_clients?"+new URLSearchParams({business_id:"eq."+s.business.id,select:"id,name,phone,notes",id:"in.("+missing.join(",")+")",limit:"100"}),s.token):[];
+ const clients=[...initialClients,...linked];
  return {services,clients,appointments,details,entries,totals,hours,blocked,team};
 }

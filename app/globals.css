@@ -4,3 +4,19 @@
 
 /* White-first brand refinement */
 :root{--canvas:#ffffff;--ink:#202825}body{background:#fff}.workspace aside{background:#fff;color:var(--ink);border-right:1px solid #edf0ee}.workspace aside .muted{color:#68736e}.nav.active{background:#f0f7f4;color:var(--emerald);box-shadow:inset 2px 0 var(--emerald)}.nav:hover{background:#f7f8fa}.content{background:#fafbfc}.preview,.panel,.stat{background:#fff;border-color:#e9eeeb;box-shadow:0 4px 18px #152b2105}.notice{background:#f7f8fa;color:#53685f}.hero .button,.button{background:var(--emerald);color:#fff}.button.secondary{background:#fff;color:var(--emerald);border-color:#e1e8e4}.eyebrow{color:var(--emerald)}.logo{color:var(--emerald)}.logo span,h1 span{color:var(--pink)}.features article{border-color:#e9eeeb}input,select{border-color:#e1e8e4}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(--emerald)}@media(max-width:760px){.workspace aside{border-right:0;border-bottom:1px solid #edf0ee}}
+
+/* Scoped launch controls. */
+.eezy-launch-panel{max-width:760px;margin:0 auto;padding:clamp(18px,4vw,42px);min-height:85vh;overflow-wrap:anywhere;background:#fff}
+.eezy-launch-panel .panel{margin:20px 0;padding:clamp(16px,3vw,25px);border-radius:14px}
+.eezy-launch-panel .panel h2{color:#064b37;font-size:22px;letter-spacing:-.025em}
+.eezy-launch-panel form{max-width:100%;gap:14px}
+.eezy-launch-panel .button{min-height:44px;text-align:center}
+.eezy-launch-panel input:not([type=checkbox]),.eezy-launch-panel select{min-height:44px;width:100%;font-size:16px}
+.eezy-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.eezy-check{display:flex;gap:10px;align-items:flex-start;line-height:1.5}
+.eezy-check input{flex:0 0 auto;width:20px;height:20px;accent-color:#064b37;margin:2px 0 0}
+.eezy-request{padding:16px 0;border-top:1px solid #e3eae5}
+.eezy-request h3,.eezy-request p{margin:4px 0 10px}
+.eezy-actions{display:flex;gap:10px;flex-wrap:wrap}
+.eezy-progress{width:100%;height:14px;accent-color:#064b37}
+@media(max-width:420px){.eezy-date-grid{grid-template-columns:1fr}.eezy-launch-panel .button{width:100%}.eezy-launch-panel .panel{padding:16px}.eezy-launch-panel h1{font-size:34px}}

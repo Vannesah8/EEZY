@@ -20,7 +20,7 @@ export async function storageRequest(path:string, token?:string, init:RequestIni
  const {url,key}=config(),headers=new Headers(init.headers);
  headers.set("apikey",key);
  if(token)headers.set("Authorization","Bearer "+token);
- return fetch(url+"/storage/v1/"+path,{...init,headers,cache:"no-store"});
+ return fetch(url+"/storage/v1/"+path,{...init,headers,cache:"no-store",redirect:"error",signal:init.signal??AbortSignal.timeout(20000)});
 }
 export function configured(){try{config();return true}catch{return false}}
 export async function api<T>(path:string, token?:string, init:RequestInit={}):Promise<T>{
@@ -29,7 +29,7 @@ export async function api<T>(path:string, token?:string, init:RequestInit={}):Pr
   headers.set("apikey",key);
   headers.set("Content-Type","application/json");
   if(token) headers.set("Authorization","Bearer "+token);
-  const response=await fetch(url+path,{...init,headers,cache:"no-store"});
+  const response=await fetch(url+path,{...init,headers,cache:"no-store",redirect:"error",signal:init.signal??AbortSignal.timeout(15000)});
   if(!response.ok){let code="";try{const error=await response.json();code=String(error.error_code??error.code??"").slice(0,80)}catch{}throw new ApiError(response.status,code)}
   const body=await response.text();
   return body ? JSON.parse(body) as T : undefined as T;
