@@ -24,3 +24,8 @@ All temporary records were rolled back. Run smoke check after migration: select 
 - Booking availability: prevent overlapping demo appointments and respect closure, blocked dates, and cancellation.
 - Subscription: an expired active period is read-only even before the maintenance job updates its status.
 - These tests run in `npm test` and automatically before each Vercel build through `npm run build`. They do not require real accounts or provider secrets.
+
+## Responsive browser smoke test
+Run `npm ci`, `npm run build`, `npx playwright-core install chromium`, then `npm run test:mobile`. If using an existing Chromium installation, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its executable path. The test starts and stops a local production server (port 4173 by default; optionally set EEZY_TEST_PORT). It blocks third-party browser requests and uses only fictional demo data. It does not send messages or payments.
+- Verified on 18 December 2026: 35 route/viewport checks (320, 375, 430, 768, 1280 CSS px; home, signup, login, recovery, booking demo, install, dashboard demo), no horizontal document overflow or browser script errors; 375 px demo booking interaction passed.
+- The browser suite is a separate local command, not part of Vercel's automatic build. Actual authenticated workspace mobile journeys and real provider delivery still require authorised test accounts.
