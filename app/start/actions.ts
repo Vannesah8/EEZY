@@ -5,12 +5,13 @@ import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
 const COOKIE="eezy_technician_session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
+const validEmail=(email:string)=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const safeNext=(v:string)=>{try{const u=new URL(v,"https://eezy.invalid");return v.startsWith("/")&&u.origin==="https://eezy.invalid"&&(/^\/start\/book\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(u.pathname)||u.pathname==="/start/customer")?u.pathname+u.search:""}catch{return ""}};
 export async function register(form:FormData){
  let result="register_failed";
  try{
   const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
-  if(!email||email.length>254||password.length<10||password.length>1024)throw Error();
+  if(!validEmail(email)||password.length<10||password.length>128)throw Error();
   await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password})});
   result="registered";
  }catch(err){if(err instanceof ApiError){if(err.status===429)result="rate_limit";else if(err.code==="signup_disabled")result="signup_disabled";else if(err.code==="weak_password")result="weak_password";else if(err.status>=500||err.code==="invalid_api_key"||err.status===401)result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
@@ -19,7 +20,7 @@ export async function register(form:FormData){
 export async function resendVerification(form:FormData){
  const email=value(form,"email").toLowerCase(),back=safeNext(value(form,"next"));
  // Do not disclose whether an address belongs to an existing or confirmed account.
- if(email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+ if(validEmail(email)){
   try{await api("/auth/v1/resend",undefined,{method:"POST",body:JSON.stringify({type:"signup",email})})}catch{}
  }
  redirect("/login?message=verification_requested"+(back?"&next="+encodeURIComponent(back):""));
@@ -28,7 +29,7 @@ export async function login(form:FormData){
  let next="/login?message=login_failed";
  try{
   const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
-  if(!email||email.length>254||!password||password.length>1024)throw Error();
+  if(!validEmail(email)||!password||password.length>1024)throw Error();
   const session=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
   if(!session.access_token||!(session.expires_in>0))throw Error();
   const user=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",session.access_token);
@@ -49,7 +50,8 @@ export async function setup(form:FormData){
   await api("/rest/v1/rpc/eezy_register_business",token,{method:"POST",body:JSON.stringify({business_name:name,business_slug:slug})});
   ok=true;
  }catch{}
- go(ok?"setup_done":"setup_failed");
+ if(ok)redirect("/start/onboarding?created=1");
+ go("setup_failed");
 }
 export async function logout(){
  const jar=await cookies(),token=jar.get(COOKIE)?.value;

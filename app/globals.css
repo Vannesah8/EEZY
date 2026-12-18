@@ -20,3 +20,11 @@
 .eezy-actions{display:flex;gap:10px;flex-wrap:wrap}
 .eezy-progress{width:100%;height:14px;accent-color:#064b37}
 @media(max-width:420px){.eezy-date-grid{grid-template-columns:1fr}.eezy-launch-panel .button{width:100%}.eezy-launch-panel .panel{padding:16px}.eezy-launch-panel h1{font-size:34px}}
+
+/* Prevent mobile input zoom and make long labels/handles wrap without clipping. */
+@media(max-width:760px){
+ .content input:not([type=checkbox]):not([type=radio]),.content select,.content textarea{font-size:16px;max-width:100%;min-width:0;min-height:44px}
+ .content .button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .content .panel,.content .stat{min-width:0;overflow-wrap:anywhere}
+}
+.button[aria-busy=true]{opacity:.65;cursor:wait}

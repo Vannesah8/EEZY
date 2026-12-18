@@ -80,3 +80,54 @@ test("Workspace only requests details for the selected appointments and loads mi
  const data=await ws.workspaceData({business:{id:"tenant"},token:"test"});assert.equal(data.clients.length,2);
  const query=new URL("https://test.invalid"+requests.find(x=>x.includes("eezy_booking_details"))).searchParams;assert.equal(query.get("appointment_id"),"in.(booking-id)");assert.equal(query.get("business_id"),"eq.tenant");
 });
+
+function actionForm(fields){const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f}
+function authHarness(api,token){
+ const written=[];class ApiError extends Error{constructor(status,code){super(code);this.status=status;this.code=code}}
+ const auth=load("app/start/actions.ts",{"next/headers":{cookies:async()=>({get:()=>token?{value:token}:undefined,set:(...args)=>written.push(args)})},"next/navigation":{redirect:(destination)=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/owner-api":{api,ApiError,OWNER_COOKIE:"eezy_owner_session"}});
+ return {auth,written,ApiError};
+}
+const redirects=(fn,destination)=>assert.rejects(fn,error=>error.destination===destination);
+test("Signup validates input, preserves the intended booking and rejects external redirects",async()=>{
+ const requests=[];const {auth}=authHarness(async(...args)=>requests.push(args));
+ const fields={email:" TEST@EXAMPLE.INVALID ",password:"example-password-1",next:"/start/book/demo-salon?day=2026-12-20"};
+ await redirects(()=>auth.register(actionForm(fields)),"/login?message=registered&next="+encodeURIComponent(fields.next));
+ assert.equal(requests.length,1);assert.equal(requests[0][0],"/auth/v1/signup");assert.equal(JSON.parse(requests[0][2].body).email,"test@example.invalid");
+ await redirects(()=>auth.register(actionForm({...fields,email:"not-an-email"})),"/signup?message=register_failed&next="+encodeURIComponent(fields.next));
+ await redirects(()=>auth.register(actionForm({...fields,password:"x".repeat(129)})),"/signup?message=register_failed&next="+encodeURIComponent(fields.next));
+ assert.equal(requests.length,1);
+ await redirects(()=>auth.register(actionForm({...fields,next:"//outside.invalid/start/customer"})),"/login?message=registered");
+});
+test("Login blocks unconfirmed users and keeps session cookies private and role-scoped",async()=>{
+ let confirmed=false,owner=false;
+ const {auth,written}=authHarness(async(path)=>path.includes("grant_type")?{access_token:"mock-session",expires_in:7200}:path==="/auth/v1/user"?{id:"user",email_confirmed_at:confirmed?"2026-12-18":undefined}:owner?[{user_id:"user"}]:[]);
+ const form=actionForm({email:"test@example.invalid",password:"example-password-1",next:"/start/customer"});
+ await redirects(()=>auth.login(form),"/login?message=email_unconfirmed&next=%2Fstart%2Fcustomer");assert.equal(written.length,0);
+ confirmed=true;await redirects(()=>auth.login(form),"/start/customer");assert.equal(written[0][0],"eezy_technician_session");assert.equal(written[0][2].httpOnly,true);assert.equal(written[0][2].path,"/start");assert.equal(written[0][2].maxAge,3600);
+ owner=true;await redirects(()=>auth.login(form),"/owner");assert.equal(written[1][0],"eezy_owner_session");assert.equal(written[1][2].path,"/owner");
+});
+test("Business setup requires a session and routes a successful registration to onboarding",async()=>{
+ const requests=[];const api=async(...args)=>requests.push(args);
+ const form=actionForm({name:"Test salon",slug:"test-salon"});
+ await redirects(()=>authHarness(api).auth.setup(form),"/start?message=setup_failed");assert.equal(requests.length,0);
+ await redirects(()=>authHarness(api,"mock-session").auth.setup(actionForm({name:"Test salon",slug:"../other"})),"/start?message=setup_failed");assert.equal(requests.length,0);
+ await redirects(()=>authHarness(api,"mock-session").auth.setup(form),"/start/onboarding?created=1");
+ assert.equal(requests.length,1);assert.equal(requests[0][0],"/rest/v1/rpc/eezy_register_business");assert.deepEqual(JSON.parse(requests[0][2].body),{business_name:"Test salon",business_slug:"test-salon"});
+});
+test("Appointment availability excludes overlaps, closed days, invalid dates and blocked days",()=>{
+ const demo=load("lib/demo-store.ts"),{slots}=load("lib/availability.ts",{"./demo-store":demo});
+ const date="2099-01-05",service={id:"s1",name:"Gel manicure",price:1500,minutes:60};
+ const store={...demo.initial,hours:Array.from({length:7},(_,weekday)=>({weekday,open:true,start:"09:00",end:"12:00"})),bookings:[{id:"busy",clientId:"test",serviceId:"s1",serviceName:"Gel manicure",minutes:60,price:1500,date,time:"10:00",status:"Confirmed",deposit:0}]};
+ assert.deepEqual(slots(store,date,service),["09:00","11:00"]);
+ assert.deepEqual(slots({...store,blockedDates:[date]},date,service),[]);
+ assert.deepEqual(slots({...store,hours:store.hours.map(h=>({...h,open:false}))},date,service),[]);
+ assert.deepEqual(slots(store,"2099-02-30",service),[]);
+ assert.ok(slots({...store,bookings:store.bookings.map(b=>({...b,status:"Cancelled"}))},date,service).includes("10:00"));
+});
+test("An expired subscription cannot operate even if its stored status is active",async()=>{
+ let subscription={plan:"standard",status:"active",monthly_kes:500,current_period_end:"2000-01-01"};
+ const ws=load("lib/workspace-api.ts",{"next/headers":{cookies:async()=>({get:()=>({value:"mock-session"})})},"./owner-api":{api:async(path)=>path==="/auth/v1/user"?{id:"user",email_confirmed_at:"2026-12-18"}:path.includes("eezy_businesses")?[{id:"tenant",name:"Test Salon",slug:"test-salon"}]:[subscription]}});
+ assert.equal((await ws.workspaceSession()).canOperate,false);
+ subscription={...subscription,current_period_end:"2099-01-01"};assert.equal((await ws.workspaceSession()).canOperate,true);
+ subscription={...subscription,status:"past_due"};assert.equal((await ws.workspaceSession()).canOperate,false);
+});

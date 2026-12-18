@@ -16,3 +16,11 @@ All temporary records were rolled back. Run smoke check after migration: select 
 - Confirm trial length, cancellation cutoff, pricing and approved legal policies with VENN TECH.
 - Verify notification templates, sender, phone ownership and consent; build controlled sender and test delivery with consenting users only.
 - No main merge until preview and release review pass. Use one branch update for this batch.
+
+## Automated regression additions
+- Signup: reject invalid email and overlong password before contacting Auth; allow only recognised EEZY return paths.
+- Login: unconfirmed accounts receive no session; customer and owner sessions remain role-scoped.
+- Setup: missing session/invalid business slug do not call registration; successful setup opens the getting-started checklist.
+- Booking availability: prevent overlapping demo appointments and respect closure, blocked dates, and cancellation.
+- Subscription: an expired active period is read-only even before the maintenance job updates its status.
+- These tests run in `npm test` and automatically before each Vercel build through `npm run build`. They do not require real accounts or provider secrets.
