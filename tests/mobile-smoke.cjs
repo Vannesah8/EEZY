@@ -27,8 +27,8 @@ const routes=["/","/signup","/login","/recover","/book","/install","/dashboard"]
     for(const pathname of routes){
      const res=await page.goto(origin+pathname,{waitUntil:"domcontentloaded"});
      await page.locator("main").waitFor();
-     const size=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
-     if(!res||res.status()!==200||size.scroll>size.width+1)problems.push({pathname,width,status:res?.status(),...size});
+     const size=await page.evaluate(async()=>{const font=await document.fonts.load('100 40px "Montserrat Variable"');await document.fonts.ready;return {width:innerWidth,scroll:document.documentElement.scrollWidth,fontLoaded:font.some(face=>face.status==="loaded"),bodyFont:getComputedStyle(document.body).fontFamily}});
+     if(!res||res.status()!==200||size.scroll>size.width+1||!size.fontLoaded||!size.bodyFont.includes("Montserrat Variable"))problems.push({pathname,width,status:res?.status(),...size});
      count++;
     }
     if(width===375){
