@@ -5,7 +5,7 @@ const {spawn}=require("node:child_process"),{setTimeout:delay}=require("node:tim
 const port=Number(process.env.EEZY_TEST_PORT||4173);
 assert(Number.isInteger(port)&&port>=1024&&port<=65535,"Invalid test port");
 const origin="http://127.0.0.1:"+port;
-const routes=["/","/signup","/login","/recover","/book","/install","/dashboard"];
+const routes=["/","/signup","/signup?next=%2Fstart%2Fcustomer","/signup?next=%2Fstart%3Fonboarding%3Dbusiness","/login","/recover","/book","/install","/dashboard"];
 (async()=>{
  const server=spawn(process.execPath,[require.resolve("next/dist/bin/next"),"start","-H","127.0.0.1","-p",String(port)],{stdio:["ignore","ignore","inherit"]});
  let browser;
@@ -32,6 +32,12 @@ const routes=["/","/signup","/login","/recover","/book","/install","/dashboard"]
      count++;
     }
     if(width===375){
+     await page.goto(origin+"/signup",{waitUntil:"domcontentloaded"});
+     await page.getByRole("link",{name:/I run a beauty business/}).click();
+     await page.getByRole("button",{name:"Create business account"}).waitFor();
+     await page.getByRole("link",{name:"Change account type"}).click();
+     await page.getByRole("link",{name:/I\x27m a customer/}).click();
+     await page.getByRole("button",{name:"Create customer account"}).waitFor();
      await page.goto(origin+"/book",{waitUntil:"domcontentloaded"});
      await page.getByRole("textbox",{name:"Fictional name"}).fill("QA local");
      await page.getByRole("button",{name:/, available$/}).first().click();

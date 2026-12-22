@@ -120,3 +120,6 @@
  .plan,.editorialMain>div,.clientFeature>div,.cashFeature{padding:22px}
 }
 @media(max-width:380px){.site .hero h1{font-size:43px}.top .brand{font-size:34px}.top .navActions{gap:8px}.top .navActions>a{font-size:12px}}
+
+/* Separate customer and business journeys without adding account privileges. */
+.accountChoices{display:grid;gap:10px;margin:24px 0}.accountChoices>a{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border:1px solid #dae6dc;border-radius:8px;background:#fff;color:#064b37;text-decoration:none;transition:background .15s,border-color .15s;min-width:0}.accountChoices>a:hover,.accountChoices>a:focus-visible{background:#f1f6f1;border-color:#064b37}.accountChoices>a:focus-visible{outline:2px solid #064b37;outline-offset:3px}.accountChoices>a>span:first-child{display:grid;gap:6px;min-width:0}.accountChoices strong{font-size:17px;font-weight:500;line-height:1.3}.accountChoices small{font-size:13px;line-height:1.5;color:#506259}.accountChoices>a>span:last-child{font-size:22px;flex-shrink:0}@media(max-width:650px){.accountChoices>a{padding:16px}}

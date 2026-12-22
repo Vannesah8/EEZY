@@ -84,7 +84,7 @@ test("Workspace only requests details for the selected appointments and loads mi
 function actionForm(fields){const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f}
 function authHarness(api,token){
  const written=[];class ApiError extends Error{constructor(status,code){super(code);this.status=status;this.code=code}}
- const auth=load("app/start/actions.ts",{"next/headers":{cookies:async()=>({get:()=>token?{value:token}:undefined,set:(...args)=>written.push(args)})},"next/navigation":{redirect:(destination)=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/owner-api":{api,ApiError,OWNER_COOKIE:"eezy_owner_session"}});
+ const auth=load("app/start/actions.ts",{"next/headers":{cookies:async()=>({get:()=>token?{value:token}:undefined,set:(...args)=>written.push(args)})},"next/navigation":{redirect:(destination)=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/owner-api":{api,ApiError,OWNER_COOKIE:"eezy_owner_session"},"../../lib/auth-intent":load("lib/auth-intent.ts")});
  return {auth,written,ApiError};
 }
 const redirects=(fn,destination)=>assert.rejects(fn,error=>error.destination===destination);
@@ -130,4 +130,29 @@ test("An expired subscription cannot operate even if its stored status is active
  assert.equal((await ws.workspaceSession()).canOperate,false);
  subscription={...subscription,current_period_end:"2099-01-01"};assert.equal((await ws.workspaceSession()).canOperate,true);
  subscription={...subscription,status:"past_due"};assert.equal((await ws.workspaceSession()).canOperate,false);
+});
+
+test("signup intent preserves safe internal customer and business paths without assigning roles",async()=>{
+ const {businessSetup,customerHome,safeNext,signupIntent,intentDestination}=load("lib/auth-intent.ts");
+ assert.equal(safeNext(businessSetup),businessSetup);
+ assert.equal(signupIntent(businessSetup),"business");
+ assert.equal(signupIntent(customerHome),"customer");
+ assert.equal(signupIntent("/start/book/test-studio"),"customer");
+ for(const unsafe of ["//outside.invalid/start/customer","https://outside.invalid/start/customer","/owner","/start?onboarding=admin","/start?onboarding=business&next=//outside.invalid","/start/customer#x"])assert.equal(safeNext(unsafe),"");
+ assert.equal(intentDestination("admin"),"");
+ const requests=[];const {auth}=authHarness(async(...args)=>requests.push(args));
+ for(const [next,intent] of [[businessSetup,"business"],[customerHome,"customer"]]){
+  await redirects(()=>auth.register(actionForm({email:"tester@example.invalid",password:"test-password-123",next})),"/login?message=registered&next="+encodeURIComponent(next));
+  assert.deepEqual(JSON.parse(requests.at(-1)[2].body).data,{eezy_onboarding:intent});
+ }
+});
+test("confirmed login restores onboarding preference and administrator membership overrides it",async()=>{
+ const {businessSetup,customerHome}=load("lib/auth-intent.ts");
+ let intent="business",owner=false;
+ const {auth}=authHarness(async(path)=>path.includes("grant_type")?{access_token:"mock-session",expires_in:3600}:path==="/auth/v1/user"?{id:"user",email_confirmed_at:"2026-12-18",user_metadata:{eezy_onboarding:intent}}:owner?[{user_id:"user"}]:[]);
+ const form=actionForm({email:"test@example.invalid",password:"test-password-123"});
+ await redirects(()=>auth.login(form),businessSetup);
+ intent="customer";await redirects(()=>auth.login(form),customerHome);
+ intent="admin";await redirects(()=>auth.login(form),"/start");
+ owner=true;await redirects(()=>auth.login(form),"/owner");
 });

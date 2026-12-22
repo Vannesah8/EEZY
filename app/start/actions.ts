@@ -2,17 +2,18 @@
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
+import {safeNext,signupIntent,intentDestination} from "../../lib/auth-intent";
 const COOKIE="eezy_technician_session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
 const validEmail=(email:string)=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-const safeNext=(v:string)=>{try{const u=new URL(v,"https://eezy.invalid");return v.startsWith("/")&&u.origin==="https://eezy.invalid"&&(/^\/start\/book\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(u.pathname)||u.pathname==="/start/customer")?u.pathname+u.search:""}catch{return ""}};
 export async function register(form:FormData){
  let result="register_failed";
  try{
   const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
   if(!validEmail(email)||password.length<10||password.length>128)throw Error();
-  await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password})});
+  const intent=signupIntent(value(form,"next"));
+  await api("/auth/v1/signup",undefined,{method:"POST",body:JSON.stringify({email,password,...(intent?{data:{eezy_onboarding:intent}}:{})})});
   result="registered";
  }catch(err){if(err instanceof ApiError){if(err.status===429)result="rate_limit";else if(err.code==="signup_disabled")result="signup_disabled";else if(err.code==="weak_password")result="weak_password";else if(err.status>=500||err.code==="invalid_api_key"||err.status===401)result="auth_unavailable"}else if(err instanceof TypeError)result="auth_unavailable"}
  const back=safeNext(value(form,"next"));redirect((result==="registered"?"/login?message=registered":"/signup?message="+result)+(back?"&next="+encodeURIComponent(back):""));
@@ -32,12 +33,12 @@ export async function login(form:FormData){
   if(!validEmail(email)||!password||password.length>1024)throw Error();
   const session=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
   if(!session.access_token||!(session.expires_in>0))throw Error();
-  const user=await api<{id:string;email_confirmed_at?:string}>("/auth/v1/user",session.access_token);
+  const user=await api<{id:string;email_confirmed_at?:string;user_metadata?:{eezy_onboarding?:unknown}}>("/auth/v1/user",session.access_token);
   if(!user.email_confirmed_at){next="/login?message=email_unconfirmed"}else{
    const members=await api<{user_id:string}[]>("/rest/v1/eezy_owners?select=user_id&limit=1",session.access_token);
    const owner=members.some(m=>m.user_id===user.id);
    (await cookies()).set(owner?OWNER_COOKIE:COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:owner?"/owner":"/start",maxAge:Math.min(3600,session.expires_in)});
-   next=owner?"/owner":safeNext(value(form,"next"))||"/start";
+   next=owner?"/owner":safeNext(value(form,"next"))||intentDestination(user.user_metadata?.eezy_onboarding)||"/start";
   }
  }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")next="/login?message=email_unconfirmed";else if(err.status===429)next="/login?message=rate_limit";else if(err.status>=500||err.code==="invalid_api_key")next="/login?message=auth_unavailable"}else if(err instanceof TypeError)next="/login?message=auth_unavailable"}
  const back=safeNext(value(form,"next"));redirect(next.startsWith("/login?")&&back?next+"&next="+encodeURIComponent(back):next);
