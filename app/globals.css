@@ -50,3 +50,7 @@ p{line-height:1.7}
 .stat strong{font-weight:300}
 input,select,textarea{border-radius:var(--radius)}
 .eezy-launch-panel .panel h2{font-weight:300}
+
+/* Refined editorial wordmark only: Montserrat remains the UI font. */
+:root{--eezy-wordmark:"Bodoni Moda Variable",Bodoni,Didot,"Times New Roman",serif}
+.logo{font-family:var(--eezy-wordmark);font-size:40px;font-weight:400;font-optical-sizing:auto;font-kerning:normal;letter-spacing:-.045em;line-height:1.1;text-transform:uppercase;white-space:nowrap}

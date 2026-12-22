@@ -27,8 +27,8 @@ const routes=["/","/signup","/signup?next=%2Fstart%2Fcustomer","/signup?next=%2F
     for(const pathname of routes){
      const res=await page.goto(origin+pathname,{waitUntil:"domcontentloaded"});
      await page.locator("main").waitFor();
-     const size=await page.evaluate(async()=>{const font=await document.fonts.load('100 40px "Montserrat Variable"');await document.fonts.ready;return {width:innerWidth,scroll:document.documentElement.scrollWidth,fontLoaded:font.some(face=>face.status==="loaded"),bodyFont:getComputedStyle(document.body).fontFamily}});
-     if(!res||res.status()!==200||size.scroll>size.width+1||!size.fontLoaded||!size.bodyFont.includes("Montserrat Variable"))problems.push({pathname,width,status:res?.status(),...size});
+     const size=await page.evaluate(async()=>{const font=await document.fonts.load('100 40px "Montserrat Variable"');await document.fonts.ready;const brand=document.querySelector('main .logo, main a[class*="brand"]');const wordmark=brand?await document.fonts.load('400 40px "Bodoni Moda Variable"','EEZY.'):[];return {width:innerWidth,scroll:document.documentElement.scrollWidth,fontLoaded:font.some(face=>face.status==="loaded"),bodyFont:getComputedStyle(document.body).fontFamily,logoFont:brand?getComputedStyle(brand).fontFamily:null,logoLoaded:!brand||wordmark.some(face=>face.status==="loaded")}});
+     if(!res||res.status()!==200||size.scroll>size.width+1||!size.fontLoaded||!size.bodyFont.includes("Montserrat Variable")||!size.logoLoaded||(size.logoFont!==null&&!size.logoFont.includes("Bodoni Moda Variable")))problems.push({pathname,width,status:res?.status(),...size});
      count++;
     }
     if(width===375){

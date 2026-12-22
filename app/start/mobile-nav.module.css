@@ -24,3 +24,5 @@
  .bottom a{border-radius:8px}
  .bottom a.active{background:#eef5ef}
 }
+
+@media(max-width:700px){.brand{font-family:var(--eezy-wordmark);font-size:35px;font-weight:400;font-optical-sizing:auto;font-kerning:normal;letter-spacing:-.045em;line-height:1.1;text-transform:uppercase;flex-shrink:0}}
