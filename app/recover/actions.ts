@@ -2,6 +2,7 @@
 import {randomBytes,createHash} from "node:crypto";
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
+import {refreshCookie,businessCookieOptions} from "../../lib/session";
 import {api,OWNER_COOKIE} from "../../lib/owner-api";
 import {recoveryOrigin,verifierCookie,resetCookie,cookieOptions} from "../../lib/recovery";
 export async function sendRecovery(f:FormData){
@@ -31,8 +32,10 @@ export async function resetPassword(f:FormData){
  jar.set(verifierCookie,"",{...cookieOptions,maxAge:0});
  jar.set(OWNER_COOKIE,"",{...cookieOptions,path:"/owner",maxAge:0});
  jar.set("eezy_technician_session","",{...cookieOptions,path:"/start",maxAge:0});
+ jar.set(refreshCookie,"",{...businessCookieOptions,maxAge:0});
  ok=true;
  }catch{}
  }
  redirect(ok?"/login?message=password_reset":"/recover?ready=1&error=reset");
 }
+

@@ -127,3 +127,8 @@
 /* Editorial EEZY wordmark; preserve the Montserrat typography system. */
 .brand{font-family:var(--eezy-wordmark);font-weight:400;font-optical-sizing:auto;font-kerning:normal;letter-spacing:-.045em;line-height:1.1;text-transform:uppercase;flex-shrink:0}
 @media(max-width:380px){.top .brand{font-size:31px}}
+
+
+.auth .remember{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:13px;line-height:1.5}.auth .remember input{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--green);flex-shrink:0}
+
+.auth .googleForm{margin-top:18px;padding-top:18px;border-top:1px solid #e5ebe7}

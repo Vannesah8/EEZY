@@ -84,7 +84,7 @@ test("Workspace only requests details for the selected appointments and loads mi
 function actionForm(fields){const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f}
 function authHarness(api,token){
  const written=[];class ApiError extends Error{constructor(status,code){super(code);this.status=status;this.code=code}}
- const auth=load("app/start/actions.ts",{"next/headers":{cookies:async()=>({get:()=>token?{value:token}:undefined,set:(...args)=>written.push(args)})},"next/navigation":{redirect:(destination)=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/owner-api":{api,ApiError,OWNER_COOKIE:"eezy_owner_session"},"../../lib/auth-intent":load("lib/auth-intent.ts")});
+ const auth=load("app/start/actions.ts",{"next/headers":{cookies:async()=>({get:()=>token?{value:token}:undefined,set:(...args)=>written.push(args)})},"next/navigation":{redirect:(destination)=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/owner-api":{api,ApiError,OWNER_COOKIE:"eezy_owner_session"},"../../lib/auth-intent":load("lib/auth-intent.ts"),"../../lib/session":load("lib/session.ts",{"./supabase-api":{api,ApiError}})});
  return {auth,written,ApiError};
 }
 const redirects=(fn,destination)=>assert.rejects(fn,error=>error.destination===destination);
@@ -104,7 +104,7 @@ test("Login blocks unconfirmed users and keeps session cookies private and role-
  const form=actionForm({email:"test@example.invalid",password:"example-password-1",next:"/start/customer"});
  await redirects(()=>auth.login(form),"/login?message=email_unconfirmed&next=%2Fstart%2Fcustomer");assert.equal(written.length,0);
  confirmed=true;await redirects(()=>auth.login(form),"/start/customer");assert.equal(written[0][0],"eezy_technician_session");assert.equal(written[0][2].httpOnly,true);assert.equal(written[0][2].path,"/start");assert.equal(written[0][2].maxAge,3600);
- owner=true;await redirects(()=>auth.login(form),"/owner");assert.equal(written[1][0],"eezy_owner_session");assert.equal(written[1][2].path,"/owner");
+ owner=true;await redirects(()=>auth.login(form),"/owner");assert.equal(written[1][0],"eezy_technician_refresh");assert.equal(written[1][2].maxAge,0);assert.equal(written[2][0],"eezy_owner_session");assert.equal(written[2][2].path,"/owner");
 });
 test("Business setup requires a session and routes a successful registration to onboarding",async()=>{
  const requests=[];const api=async(...args)=>requests.push(args);
@@ -155,4 +155,66 @@ test("confirmed login restores onboarding preference and administrator membershi
  intent="customer";await redirects(()=>auth.login(form),customerHome);
  intent="admin";await redirects(()=>auth.login(form),"/start");
  owner=true;await redirects(()=>auth.login(form),"/owner");
+});
+
+
+test("Remembered business login is opt-in, private, and never persists the platform administrator",async()=>{
+ let owner=false;
+ const {auth,written}=authHarness(async(path)=>path.includes("grant_type")?{access_token:"mock-access",refresh_token:"mock-refresh",expires_in:3600}:path==="/auth/v1/user"?{id:"user",email_confirmed_at:"2026-12-22"}:owner?[{user_id:"user"}]:[]);
+ const form=actionForm({email:"test@example.invalid",password:"mock-test-password",remember:"on"});
+ await redirects(()=>auth.login(form),"/start");
+ assert.equal(written[0][2].maxAge,3570);
+ assert.deepEqual(written[1].slice(0,2),["eezy_technician_refresh","mock-refresh"]);
+ assert.equal(written[1][2].httpOnly,true);assert.equal(written[1][2].sameSite,"lax");
+ assert.equal(written[1][2].path,"/start");assert.equal(written[1][2].maxAge,2592000);
+ owner=true;written.length=0;await redirects(()=>auth.login(form),"/owner");assert.equal(written.length,1);assert.equal(written[0][0],"eezy_owner_session");
+});
+test("Session refresh validates the confirmed user, rotates tokens and handles outages without revocation",async()=>{
+ class FakeError extends Error{constructor(status,code){super(code);this.status=status;this.code=code}}
+ let mode="ok";const calls=[];
+ const api=async(path,token,init)=>{calls.push({path,token,init});if(path.includes("grant_type")){if(mode==="expired")throw new FakeError(400,"refresh_token_not_found");if(mode==="outage")throw new FakeError(503,"network_unavailable");return {access_token:"new-access",refresh_token:"new-refresh",expires_in:3600}}
+ if(path==="/auth/v1/user")return {id:"user",email_confirmed_at:mode==="unconfirmed"?null:"2026-12-22"};
+ return mode==="owner"?[{user_id:"user"}]:[]};
+ const s=load("lib/session.ts",{"./supabase-api":{api,ApiError:FakeError}});
+ assert.equal((await s.refreshBusinessSession("x/../")).kind,"invalid");assert.equal(calls.length,0);
+ const refreshed=await s.refreshBusinessSession("old-refresh");assert.equal(refreshed.kind,"renewed");assert.equal(refreshed.session.refresh_token,"new-refresh");assert.equal(JSON.parse(calls[0].init.body).refresh_token,"old-refresh");
+ for(const [m,expected] of [["owner","invalid"],["unconfirmed","invalid"],["expired","invalid"],["outage","unavailable"]]){mode=m;assert.equal((await s.refreshBusinessSession("old-refresh")).kind,expected)}
+});
+test("Middleware restores expired sessions without exposing refresh tokens through a redirect",async()=>{
+ const {NextRequest}=require("next/server");const calls=[];
+ const session=load("lib/session.ts",{"./supabase-api":{api:async()=>{throw Error()},ApiError:class extends Error{}}});
+ const {middleware}=load("middleware.ts",{"./lib/session":{...session,refreshBusinessSession:async(token)=>{calls.push(token);return {kind:"renewed",session:{access_token:"fresh-access",refresh_token:"fresh-refresh",expires_in:3600}}}}});
+ const req=new NextRequest("https://eezy.example/start/billing",{headers:{cookie:"eezy_technician_refresh=old-refresh"}});
+ const res=await middleware(req);assert.deepEqual(calls,["old-refresh"]);assert.equal(res.cookies.get("eezy_technician_session").value,"fresh-access");assert.equal(res.cookies.get("eezy_technician_refresh").value,"fresh-refresh");
+ assert.equal(res.headers.get("location"),null);assert.equal(res.headers.get("cache-control"),"private, no-store");
+ assert.match(res.headers.get("x-middleware-request-cookie"),/eezy_technician_session=fresh-access/);
+ await middleware(new NextRequest("https://eezy.example/start/billing",{headers:{cookie:"eezy_technician_refresh=old-refresh","next-router-prefetch":"1"}}));
+ assert.equal(calls.length,1);
+});
+test("Google sign-in uses PKCE, safe redirects, and is disabled unless explicitly configured",()=>isolated({EEZY_GOOGLE_AUTH_ENABLED:"false"},async()=>{
+ const g=load("lib/google-auth.ts",{"./auth-intent":load("lib/auth-intent.ts")});
+ assert.equal(g.googleEnabled(),false);
+ const a=g.makeGoogleRequest("https://test.supabase.co","https://eezy.example","//other.invalid/");
+ assert.equal(a.next,"");assert.equal(a.url.origin,"https://test.supabase.co");assert.equal(a.url.pathname,"/auth/v1/authorize");
+ assert.equal(a.url.searchParams.get("provider"),"google");assert.equal(a.url.searchParams.get("redirect_to"),"https://eezy.example/auth/google/callback");
+ const {createHash}=require("node:crypto");assert.equal(a.url.searchParams.get("code_challenge"),createHash("sha256").update(a.verifier).digest("base64url"));
+ assert.equal(a.url.searchParams.get("code_challenge_method"),"s256");assert.notEqual(a.verifier,g.makeGoogleRequest("https://test.supabase.co","https://eezy.example","/start/customer").verifier);
+ process.env.EEZY_GOOGLE_AUTH_ENABLED="true";assert.equal(g.googleEnabled(),true);
+}));
+test("Daraja verification distinguishes success, cancellation, timeout and unknown outcomes",()=>isolated({EEZY_DARAJA_SANDBOX_KEY:"mock-key",EEZY_DARAJA_SANDBOX_SECRET:"mock-secret",EEZY_DARAJA_SANDBOX_PASSKEY:"mock-passkey",EEZY_DARAJA_TEST_PHONE:"254700000001",EEZY_DARAJA_TESTER_EMAIL:"test@example.invalid",EEZY_SITE_URL:"https://eezy-venntech.vercel.app"},async()=>{
+ const d=load("lib/daraja-test.ts");
+ const intent={business:"b",user:"u",checkoutId:"checkout",merchantId:"merchant",amount:500,expires:Date.now()+60000,state:"pending"};
+ for(const [code,expected] of [[0,"verified"],[1032,"failed"],[1037,"failed"],[1,"failed"],[2001,"failed"],[9999,"pending"],[null,"pending"]]){
+  global.fetch=async(url)=>String(url).includes("/oauth/")?mockResponse({access_token:"mock-token"}):mockResponse({ResponseCode:"0",CheckoutRequestID:intent.checkoutId,MerchantRequestID:intent.merchantId,ResultCode:code});
+  assert.equal(await d.queryDaraja(intent),expected);
+ }
+}));
+test("Password reset clears both ordinary access and remembered refresh cookies",async()=>{
+ const writes=[],calls=[];
+ const recovery={resetCookie:"eezy_recovery_session",verifierCookie:"eezy_recovery_verifier",cookieOptions:{httpOnly:true,secure:true,sameSite:"lax",path:"/recover"}};
+ const session=load("lib/session.ts",{"./supabase-api":{api:async()=>{throw Error()},ApiError:class extends Error{}}});
+ const r=load("app/recover/actions.ts",{"next/headers":{cookies:async()=>({get:()=>({value:"mock-reset-token"}),set:(...args)=>writes.push(args)})},"next/navigation":{redirect:destination=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/session":session,"../../lib/owner-api":{api:async(...args)=>calls.push(args),OWNER_COOKIE:"eezy_owner_session"},"../../lib/recovery":recovery});
+ await redirects(()=>r.resetPassword(actionForm({password:"new-test-password",confirm:"new-test-password"})),"/login?message=password_reset");
+ assert.equal(calls[0][0],"/auth/v1/user");assert.equal(calls[1][0],"/auth/v1/logout?scope=global");
+ assert.ok(writes.some(([name,value,options])=>name==="eezy_technician_refresh"&&value===""&&options.maxAge===0));
 });

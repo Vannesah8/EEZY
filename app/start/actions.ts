@@ -3,7 +3,7 @@ import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
 import {safeNext,signupIntent,intentDestination} from "../../lib/auth-intent";
-const COOKIE="eezy_technician_session";
+import {accessSeconds,businessCookie as COOKIE,businessCookieOptions,refreshCookie,rememberSeconds,validRefresh,type AuthSession} from "../../lib/session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
 const validEmail=(email:string)=>email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -31,13 +31,19 @@ export async function login(form:FormData){
  try{
   const email=value(form,"email").toLowerCase(),password=String(form.get("password")??"");
   if(!validEmail(email)||!password||password.length>1024)throw Error();
-  const session=await api<{access_token:string;expires_in:number}>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
+  const session=await api<AuthSession>("/auth/v1/token?grant_type=password",undefined,{method:"POST",body:JSON.stringify({email,password})});
   if(!session.access_token||!(session.expires_in>0))throw Error();
   const user=await api<{id:string;email_confirmed_at?:string;user_metadata?:{eezy_onboarding?:unknown}}>("/auth/v1/user",session.access_token);
   if(!user.email_confirmed_at){next="/login?message=email_unconfirmed"}else{
    const members=await api<{user_id:string}[]>("/rest/v1/eezy_owners?select=user_id&limit=1",session.access_token);
    const owner=members.some(m=>m.user_id===user.id);
-   (await cookies()).set(owner?OWNER_COOKIE:COOKIE,session.access_token,{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:owner?"/owner":"/start",maxAge:Math.min(3600,session.expires_in)});
+   const jar=await cookies();
+   if(owner){jar.set(OWNER_COOKIE,session.access_token,{...businessCookieOptions,path:"/owner",maxAge:Math.min(3600,session.expires_in)});}
+   else{
+    jar.set(COOKIE,session.access_token,{...businessCookieOptions,maxAge:accessSeconds(session)});
+    if(form.get("remember")==="on"&&validRefresh(session.refresh_token))jar.set(refreshCookie,session.refresh_token,{...businessCookieOptions,maxAge:rememberSeconds});
+    else jar.set(refreshCookie,"",{...businessCookieOptions,maxAge:0});
+   }
    next=owner?"/owner":safeNext(value(form,"next"))||intentDestination(user.user_metadata?.eezy_onboarding)||"/start";
   }
  }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")next="/login?message=email_unconfirmed";else if(err.status===429)next="/login?message=rate_limit";else if(err.status>=500||err.code==="invalid_api_key")next="/login?message=auth_unavailable"}else if(err instanceof TypeError)next="/login?message=auth_unavailable"}
@@ -57,6 +63,8 @@ export async function setup(form:FormData){
 export async function logout(){
  const jar=await cookies(),token=jar.get(COOKIE)?.value;
  if(token){try{await api("/auth/v1/logout?scope=local",token,{method:"POST"})}catch{}}
- jar.set(COOKIE,"",{httpOnly:true,secure:process.env.NODE_ENV==="production",sameSite:"lax",path:"/start",maxAge:0});
+ jar.set(COOKIE,"",{...businessCookieOptions,maxAge:0});
+ jar.set(refreshCookie,"",{...businessCookieOptions,maxAge:0});
  redirect("/login?message=signed_out");
 }
+
