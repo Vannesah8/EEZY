@@ -18,7 +18,7 @@ const port=4208,origin="http://127.0.0.1:"+port,root=origin+"/start/workspace";
    const ctx=await context(width);
    try{
     const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
-    for(const [section,heading] of [["overview","Your day, at a glance."],["appointments","Bookings"],["clients","Clients"],["services","Services"],["finances","Money"],["settings","Working hours"]]){
+    for(const [section,heading] of [["overview","Overview"],["appointments","Bookings"],["clients","Clients"],["services","Services"],["finances","Money"],["settings","Working hours"]]){
      await page.goto(root+(section==="overview"?"":"?section="+section));
      await page.getByRole("heading",{name:heading,exact:true,level:1}).waitFor();
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),section+" overflow "+width);
@@ -40,12 +40,12 @@ const port=4208,origin="http://127.0.0.1:"+port,root=origin+"/start/workspace";
       await page.getByRole("status").filter({hasText:"Changes saved."}).waitFor();
      }
     }
-    await page.goto(origin+"/start");await page.getByRole("heading",{name:"Fixture Beauty Studio",level:1}).waitFor();assert(await page.getByRole("link",{name:"Open dashboard",exact:true}).isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Account overflow "+width);
+    await page.goto(origin+"/start");await page.getByRole("heading",{name:"Account",level:1}).waitFor();assert(await page.getByRole("link",{name:"Open dashboard",exact:true}).isVisible());assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Account overflow "+width);
     assert.deepEqual(errors,[]);
     console.log("Workspace six sections passed "+width+"px")
    }finally{await ctx.close()}
   }
-  for(const [token,expected] of [["qa-dashboard-empty","Your day is clear"],["qa-dashboard-readonly","Read-only access."]]){
+  for(const [token,expected] of [["qa-dashboard-empty","No bookings today"],["qa-dashboard-readonly","Read-only access."]]){
    const ctx=await context(375,token);try{
     const p=await ctx.newPage();await p.goto(root);await p.getByText(expected,{exact:false}).first().waitFor();
     if(token.endsWith("readonly")){assert.equal(await p.getByRole("link",{name:"New booking",exact:true}).count(),0);await p.goto(root+"?section=appointments");assert.equal(await p.getByRole("heading",{name:"New appointment",exact:true}).count(),0)}
