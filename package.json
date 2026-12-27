@@ -12,15 +12,19 @@
     "test:mobile": "node tests/mobile-smoke.cjs"
   },
   "dependencies": {
-    "next": "15.5.12",
+    "next": "15.5.31",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@types/node": "22.15.3",
     "@types/react": "19.1.2",
     "@types/react-dom": "19.1.2",
-    "playwright-core": "1.66.1"
+    "playwright-core": "1.66.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "postcss": "8.5.35",
+    "sharp": "0.35.6"
   }
 }

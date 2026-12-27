@@ -1,6 +1,6 @@
 # EEZY — Owner console and onboarding
 
-Routes: /owner (private platform administration); /start (technician registration and business setup). /start/workspace is the authenticated technician workspace. Existing /dashboard and /book remain local demo routes and must not be used with actual customer records.
+Routes: /owner (private platform administration); /start (technician registration and business setup). /start/workspace is the authenticated technician workspace. Existing /dashboard and /book require explicit local opt-in (see LOCAL_DEMO.md), redirect to the live entry points by default, and must not be used with actual customer records.
 
 ## Activate
 1. Create or select a dedicated personal EEZY Supabase project. Apply these scripts only to EEZY's dedicated database.

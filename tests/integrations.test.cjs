@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,"..");
 // Execute the actual TS modules with isolated test doubles and no live network.
 function load(file,mocks={}){
  const full=path.join(root,file),source=fs.readFileSync(full,"utf8");
- const result=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},reportDiagnostics:true,fileName:full});
+ const result=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},reportDiagnostics:true,fileName:full});
  assert.equal(result.diagnostics?.filter(d=>d.category===ts.DiagnosticCategory.Error).length??0,0);
  const mod={exports:{}},local=createRequire(full);
  new Function("module","exports","require",result.outputText)(mod,mod.exports,id=>id==="server-only"?{}:Object.hasOwn(mocks,id)?mocks[id]:local(id));
@@ -218,3 +218,66 @@ test("Password reset clears both ordinary access and remembered refresh cookies"
  assert.equal(calls[0][0],"/auth/v1/user");assert.equal(calls[1][0],"/auth/v1/logout?scope=global");
  assert.ok(writes.some(([name,value,options])=>name==="eezy_technician_refresh"&&value===""&&options.maxAge===0));
 });
+
+
+test("Local fixture routes are disabled by default and cannot opt in on Vercel",()=>{
+ const {localDemoEnabled}=load("lib/launch-mode.ts");
+ assert.equal(localDemoEnabled({}),false);
+ assert.equal(localDemoEnabled({EEZY_LOCAL_DEMO_ENABLED:"false"}),false);
+ assert.equal(localDemoEnabled({EEZY_LOCAL_DEMO_ENABLED:"true"}),true);
+ for(const deployment of [{VERCEL:"1"},{VERCEL_ENV:"preview"},{VERCEL_ENV:"production"},{VERCEL_URL:"eezy-venntech.vercel.app"}]){
+  assert.equal(localDemoEnabled({EEZY_LOCAL_DEMO_ENABLED:"true",...deployment}),false);
+ }
+ for(const [route,target] of [["book","/discover"],["dashboard","/start"]]){
+  const mocks={"../../lib/launch-mode":{localDemoEnabled:()=>false},"next/navigation":{redirect:destination=>{throw Object.assign(Error("redirect"),{destination})}},"./demo":{default:()=>null}};
+  const Page=load("app/"+route+"/page.tsx",mocks).default;
+  assert.throws(()=>Page(),error=>error.destination===target);
+  mocks["../../lib/launch-mode"].localDemoEnabled=()=>true;
+  assert.ok(Page());
+ }
+});
+test("Payment sandbox UI only renders for the designated authenticated account",()=>isolated({EEZY_DARAJA_TESTER_EMAIL:"tester@example.invalid"},async()=>{
+ const {renderToStaticMarkup}=require("react-dom/server"),React=require("react");
+ const mode=load("lib/launch-mode.ts");
+ assert.equal(mode.paymentSandboxTester({id:"user",email:"TESTER@example.invalid"},"user"),true);
+ assert.equal(mode.paymentSandboxTester({id:"other",email:"tester@example.invalid"},"user"),false);
+ assert.equal(mode.paymentSandboxTester({id:"user",email:"customer@example.invalid"},"user"),false);
+ assert.equal(mode.paymentSandboxTester(null,"user"),false);
+ let user={id:"user",email:"customer@example.invalid"},ledgerReads=0;
+ const Page=load("app/start/billing/page.tsx",{
+  "next/link":{default:props=>React.createElement("a",{href:props.href},props.children)},
+  "next/headers":{cookies:async()=>({get:()=>undefined})},
+  "../mobile-nav":{default:()=>null},
+  "../../../lib/workspace-api":{workspaceSession:async()=>({userId:"user",business:{id:"business",name:"My business"},subscription:{monthly_kes:500,status:"trial",plan:"standard"},token:"mock"}),money:n=>"KES "+n},
+  "../../../lib/owner-api":{api:async()=>user},
+  "../../../lib/paystack-test":{checkoutCookie:"checkout",decodeIntent:()=>null,testConfigured:()=>true},
+  "../../../lib/daraja-test":{isDarajaTester:()=>true},
+  "../../../lib/launch-mode":mode,
+  "../../../lib/daraja-ledger":{durableDarajaConfigured:()=>true,loadDaraja:async()=>{ledgerReads++;return null}},
+  "./actions":{beginTest:()=>{},verifyCheckout:()=>{}},
+  "./daraja-actions":{startDaraja:()=>{},verifyDaraja:()=>{}},
+  "../../owner/owner.module.css":{default:{}}
+ }).default;
+ const display=async()=>renderToStaticMarkup(await Page({searchParams:Promise.resolve({})}));
+ let html=await display();
+ assert.match(html,/Your plan/);assert.doesNotMatch(html,/sandbox|Test M-Pesa|Paystack/);assert.equal(ledgerReads,0);
+ user={id:"user",email:"tester@example.invalid"};
+ html=await display();assert.match(html,/M-Pesa · Daraja sandbox/);assert.match(html,/Test M-Pesa/);assert.match(html,/Paystack · optional sandbox/);assert.equal(ledgerReads,1);
+ process.env.EEZY_DARAJA_TESTER_EMAIL="";
+ assert.equal(mode.paymentSandboxTester(user,"user"),false);
+ html=await display();assert.doesNotMatch(html,/sandbox|Paystack/);assert.equal(ledgerReads,1);
+}));
+test("Paystack sandbox server actions reject ordinary accounts before contacting the provider",()=>isolated({EEZY_DARAJA_TESTER_EMAIL:"tester@example.invalid"},async()=>{
+ let initialized=0,verified=0;
+ const actions=load("app/start/billing/actions.ts",{
+  "next/navigation":{redirect:destination=>{throw Object.assign(Error("redirect"),{destination})}},
+  "next/headers":{cookies:async()=>({get:()=>({value:"mock-intent"}),set:()=>{}})},
+  "../../../lib/workspace-api":{workspaceSession:async()=>({userId:"user",business:{id:"business"},subscription:{monthly_kes:500},token:"mock"})},
+  "../../../lib/owner-api":{api:async()=>({id:"user",email:"customer@example.invalid"})},
+  "../../../lib/launch-mode":load("lib/launch-mode.ts"),
+  "../../../lib/paystack-test":{checkoutCookie:"checkout",testConfigured:()=>true,decodeIntent:()=>({business:"business",user:"user",verified:false}),initializeTest:async()=>{initialized++;return {}},verifyTest:async()=>{verified++;return true}}
+ });
+ await redirects(()=>actions.beginTest(),"/start/billing?message=failed");
+ await redirects(()=>actions.verifyCheckout(),"/start/billing?message=failed");
+ assert.equal(initialized,0);assert.equal(verified,0);
+}));
