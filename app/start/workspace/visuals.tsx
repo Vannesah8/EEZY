@@ -2,7 +2,6 @@ import Link from "next/link";
 import type {ReactNode} from "react";
 import {logout} from "../actions";
 import s from "./workspace.module.css";
-import {sampleHref} from "../../../lib/workspace-preview";
 
 export type IconName="home"|"calendar"|"bookings"|"clients"|"services"|"money"|"online"|"profile"|"portfolio"|"team"|"reports"|"settings"|"payments"|"checklist"|"operations"|"plus"|"arrow"|"up"|"down"|"clock"|"logout";
 const paths:Record<IconName,ReactNode>={
@@ -34,9 +33,9 @@ const groups:{label:string;links:{label:string;href:string;icon:IconName;id?:str
  {label:"Administration",links:[{label:"Payments & commissions",href:"/start/receipts",icon:"payments"},{label:"Business operations",href:"/start/operations",icon:"operations"},{label:"Download reports",href:"/start/export",icon:"reports"},{label:"Setup checklist",href:"/start/onboarding",icon:"checklist"},{label:"Working hours",href:workspace("settings"),icon:"clock",id:"settings"},{label:"Subscription payments",href:"/start/billing",icon:"money"},{label:"Account & subscription",href:"/start",icon:"settings",id:"account"}]}
 ];
 export const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??"").join("").toUpperCase()||"E";
-export function Sidebar({name,section,sample=false}:{name:string;section:string;sample?:boolean}){
+export function Sidebar({name,section}:{name:string;section:string}){
  return <aside className={s.sidebar}><Link className={s.wordmark} href="/">eezy<span>.</span></Link><div className={s.identity}><span className={s.initials} aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong></div></div>
- <nav aria-label="Business navigation">{groups.map(g=><div className={s.navGroup} key={g.label}><p>{g.label}</p>{g.links.map(l=><Link key={l.href} href={sampleHref(l.href,sample)} aria-current={l.id===section?"page":undefined}><Icon name={l.icon} size={18}/><span>{l.label}</span></Link>)}</div>)}</nav><form action={logout} className={s.signOut}><button type="submit"><Icon name="logout" size={19}/>Sign out</button></form></aside>
+ <nav aria-label="Business navigation">{groups.map(g=><div className={s.navGroup} key={g.label}><p>{g.label}</p>{g.links.map(l=><Link key={l.href} href={l.href} aria-current={l.id===section?"page":undefined}><Icon name={l.icon} size={18}/><span>{l.label}</span></Link>)}</div>)}</nav><form action={logout} className={s.signOut}><button type="submit"><Icon name="logout" size={19}/>Sign out</button></form></aside>
 }
 export function PanelHeading({title,description,action}:{title:string;description?:string;action?:ReactNode}){return <div className={s.panelHeading}><div><h2>{title}</h2>{description&&<p>{description}</p>}</div>{action}</div>}
 export function Status({text,kind}:{text:string;kind:string}){return <span className={s.badge} data-kind={kind}>{text}</span>}
