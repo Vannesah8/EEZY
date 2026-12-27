@@ -31,11 +31,11 @@
 
 /* A more polished business app navigation, preserving the same destinations. */
 @media(max-width:700px){
- .mobile[data-mode=business] .top{background:linear-gradient(100deg,#fff,#fff5f8);border-bottom:1px solid #eedfe5}
+ .mobile[data-mode=business] .top{background:#fff;border-bottom:1px solid #eedfe5}
  .mobile[data-mode=business] .menu summary{border-color:#efd6e1;background:#fff;color:#963b60}
  .mobile[data-mode=business] .menu[open] summary{background:#fae5ed}
- .mobile[data-mode=business] .bottom{background:#fffffff5;border-top:1px solid #ecdde4;box-shadow:0 -7px 25px #4425360d;backdrop-filter:blur(14px)}
- .mobile[data-mode=business] .bottom a.active{background:#fae8ef;color:#a23964}
+ .mobile[data-mode=business] .bottom{background:#fff;border-top:1px solid #e5e9e5;box-shadow:none}
+ .mobile[data-mode=business] .bottom a.active{background:#f8eef3;color:#96375e}
  .mobile[data-mode=business] .bottom a.active:before{background:#c75180}
  .mobile[data-mode=business] .bottom a:focus-visible,.mobile[data-mode=business] .menu summary:focus-visible{outline-color:#ad416c}
  .menuPanel nav.groupedMenu{display:grid;grid-template-columns:1fr;gap:15px}

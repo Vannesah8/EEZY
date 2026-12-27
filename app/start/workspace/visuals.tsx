@@ -3,7 +3,7 @@ import type {ReactNode} from "react";
 import {logout} from "../actions";
 import s from "./workspace.module.css";
 
-export type IconName="home"|"calendar"|"bookings"|"clients"|"services"|"money"|"online"|"profile"|"portfolio"|"team"|"reports"|"settings"|"payments"|"checklist"|"operations"|"plus"|"arrow"|"up"|"down"|"clock"|"sparkle"|"logout";
+export type IconName="home"|"calendar"|"bookings"|"clients"|"services"|"money"|"online"|"profile"|"portfolio"|"team"|"reports"|"settings"|"payments"|"checklist"|"operations"|"plus"|"arrow"|"up"|"down"|"clock"|"logout";
 const paths:Record<IconName,ReactNode>={
  home:<><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></>,
  calendar:<><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h2m3 0h2"/></>,
@@ -23,21 +23,20 @@ const paths:Record<IconName,ReactNode>={
  plus:<path d="M5 12h14m-7-7v14"/>,arrow:<path d="M4 12h15m-6-6 6 6-6 6"/>,
  up:<><path d="M5 18 18 5m-8 0h8v8"/></>,down:<><path d="m5 6 13 13m-8 0h8v-8"/></>,
  clock:<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
- sparkle:<><path d="M12 2c0 6 4 10 10 10-6 0-10 4-10 10 0-6-4-10-10-10 6 0 10-4 10-10z"/></>,
  logout:<><path d="M11 4H5v16h6m3-12 5 4-5 4m-5-4h10"/></>
 };
 export function Icon({name,size=21}:{name:IconName;size?:number}){return <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>}
 const root="/start/workspace",workspace=(section:string)=>root+(section==="overview"?"":"?section="+section);
 const groups:{label:string;links:{label:string;href:string;icon:IconName;id?:string}[]}[]=[
  {label:"Workspace",links:[{label:"Overview",href:workspace("overview"),icon:"home",id:"overview"},{label:"Calendar",href:"/start/schedule",icon:"calendar"},{label:"Bookings",href:workspace("appointments"),icon:"bookings",id:"appointments"},{label:"Clients",href:workspace("clients"),icon:"clients",id:"clients"},{label:"Services",href:workspace("services"),icon:"services",id:"services"},{label:"Money",href:workspace("finances"),icon:"money",id:"finances"}]},
- {label:"Grow your business",links:[{label:"Online booking",href:"/start/online-booking",icon:"online"},{label:"Public profile",href:"/start/storefront",icon:"profile"},{label:"Portfolio",href:"/start/portfolio",icon:"portfolio"},{label:"Team & activity",href:"/start/team",icon:"team"}]},
- {label:"Manage",links:[{label:"Payments & commissions",href:"/start/receipts",icon:"payments"},{label:"Business operations",href:"/start/operations",icon:"operations"},{label:"Download reports",href:"/start/export",icon:"reports"},{label:"Setup checklist",href:"/start/onboarding",icon:"checklist"},{label:"Working hours",href:workspace("settings"),icon:"clock",id:"settings"},{label:"Subscription payments",href:"/start/billing",icon:"money"},{label:"Account & subscription",href:"/start",icon:"settings",id:"account"}]}
+ {label:"Business",links:[{label:"Online booking",href:"/start/online-booking",icon:"online"},{label:"Public profile",href:"/start/storefront",icon:"profile"},{label:"Portfolio",href:"/start/portfolio",icon:"portfolio"},{label:"Team & activity",href:"/start/team",icon:"team"}]},
+ {label:"Administration",links:[{label:"Payments & commissions",href:"/start/receipts",icon:"payments"},{label:"Business operations",href:"/start/operations",icon:"operations"},{label:"Download reports",href:"/start/export",icon:"reports"},{label:"Setup checklist",href:"/start/onboarding",icon:"checklist"},{label:"Working hours",href:workspace("settings"),icon:"clock",id:"settings"},{label:"Subscription payments",href:"/start/billing",icon:"money"},{label:"Account & subscription",href:"/start",icon:"settings",id:"account"}]}
 ];
 export const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??"").join("").toUpperCase()||"E";
 export function Sidebar({name,section}:{name:string;section:string}){
- return <aside className={s.sidebar}><Link className={s.wordmark} href="/">eezy<span>.</span></Link><div className={s.identity}><span className={s.initials} aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong><small>Beauty business</small></div></div>
+ return <aside className={s.sidebar}><Link className={s.wordmark} href="/">eezy<span>.</span></Link><div className={s.identity}><span className={s.initials} aria-hidden="true">{initials(name)}</span><div><strong>{name}</strong></div></div>
  <nav aria-label="Business navigation">{groups.map(g=><div className={s.navGroup} key={g.label}><p>{g.label}</p>{g.links.map(l=><Link key={l.href} href={l.href} aria-current={l.id===section?"page":undefined}><Icon name={l.icon} size={18}/><span>{l.label}</span></Link>)}</div>)}</nav><form action={logout} className={s.signOut}><button type="submit"><Icon name="logout" size={19}/>Sign out</button></form></aside>
 }
 export function PanelHeading({title,description,action}:{title:string;description?:string;action?:ReactNode}){return <div className={s.panelHeading}><div><h2>{title}</h2>{description&&<p>{description}</p>}</div>{action}</div>}
-export function Status({text,kind}:{text:string;kind:string}){return <span className={s.badge} data-kind={kind}><i aria-hidden="true"/>{text}</span>}
-export function Empty({title,text,icon,children}:{title:string;text:string;icon:IconName;children?:ReactNode}){return <div className={s.empty}><span className={s.emptyIcon}><Icon name={icon} size={27}/></span><h3>{title}</h3><p>{text}</p>{children}</div>}
+export function Status({text,kind}:{text:string;kind:string}){return <span className={s.badge} data-kind={kind}>{text}</span>}
+export function Empty({title,text,icon,children}:{title:string;text:string;icon:IconName;children?:ReactNode}){return <div className={s.empty}><h3>{title}</h3><p>{text}</p>{children}</div>}
