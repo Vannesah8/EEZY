@@ -19,8 +19,9 @@ global.fetch=async (input,init)=>{
  if(["127.0.0.1","localhost"].includes(url.hostname))return realFetch(input,init);
  if(url.origin!=="https://hbzmrnwiokuzcddcspsi.supabase.co")throw Error("Unexpected outside request");
  const token=new Headers(init?.headers).get("authorization"),empty=token==="Bearer qa-dashboard-empty",readonly=token==="Bearer qa-dashboard-readonly";
- if(!empty&&!readonly&&token!=="Bearer qa-dashboard-owner")return json({},401);
- if(url.pathname==="/auth/v1/user")return json({id:owner,email_confirmed_at:"2026-12-01T00:00:00Z"});
+ const preview=token==="Bearer qa-dashboard-preview"&&!!process.env.EEZY_QA_PREVIEW_UID;
+ if(!empty&&!readonly&&token!=="Bearer qa-dashboard-owner"&&!preview)return json({},401);
+ if(url.pathname==="/auth/v1/user")return json({id:preview?process.env.EEZY_QA_PREVIEW_UID:owner,email_confirmed_at:"2026-12-01T00:00:00Z"});
  if(url.pathname==="/rest/v1/eezy_businesses")return json([{id:biz,name:empty?"Fixture Empty Studio":"Fixture Beauty Studio",slug:"fixture"}]);
  if(url.pathname==="/rest/v1/eezy_subscriptions")return json([{plan:"standard",status:readonly?"past_due":"trial",monthly_kes:500,current_period_end:period}]);
  if(url.pathname==="/rest/v1/rpc/eezy_daily_totals")return json(empty?{income:0,expenses:0,appointments:0}:{income:1800,expenses:500,appointments:2});

@@ -7,6 +7,7 @@ import {saveService,saveClient,addBooking,saveStatus,saveDeposit,addCash,saveHou
 import {reschedule} from "../schedule/actions";
 import {Sidebar,Icon,Status,PanelHeading,Empty,initials} from "./visuals";
 import s from "./workspace.module.css";
+import {previewAllowed,sampleWorkspace,sampleBusiness,sampleOwner,sampleHref} from "../../../lib/workspace-preview";
 export const dynamic="force-dynamic";
 export const metadata={title:"EEZY | My business",robots:{index:false,follow:false}};
 const stamp=(v:string)=>new Intl.DateTimeFormat("en-KE",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"}).format(new Date(v));
@@ -36,13 +37,13 @@ function Metrics({totals}:{totals:Data["totals"]}){return <section className={s.
  <Metric label="Net cash today" value={money(totals.income-totals.expenses)}/>
  </section>}
 
-function AppointmentCard({a,d,c,technician,businessName,canOperate,day,overview}:{a:Appointment;d?:Detail;c?:Client;technician:string;businessName:string;canOperate:boolean;day:string;overview:boolean}){
+function AppointmentCard({a,d,c,technician,businessName,canOperate,day,overview,preview=false}:{a:Appointment;d?:Detail;c?:Client;technician:string;businessName:string;canOperate:boolean;day:string;overview:boolean;preview?:boolean}){
  const name=d?.service_name??"Appointment",status=a.status==="requested"?"Pending":title(a.status);
  return <article className={s.appointmentCard} data-beauty={!hair(name)}>
   <div className={s.appointmentHead}><div className={s.timePill}><time dateTime={a.starts_at}>{clock(a.starts_at)}</time>{!overview&&<small>{shortDate(a.starts_at)}</small>}<small>to {clock(a.ends_at)}</small></div><div className={s.appointmentText}><h3>{name}</h3><p>{c?.name??"Client"} · {technician}</p>{d&&<p className={s.price}>{money(d.price_kes)}</p>}</div><Status text={status} kind={a.status}/></div>
   {d?.look_title&&<p className={s.detailNote}>Requested look: {d.look_title} {d.look_id&&<Link href={"/start/portfolio/image/"+d.look_id} target="_blank" rel="noreferrer">View reference photo</Link>}</p>}
   {d&&d.required_deposit_kes>0&&<p className={s.detailNote}>Required deposit: {money(d.required_deposit_kes)} · approve the receipt before confirming.</p>}
-  {(c?.phone||canOperate||d)&&<details className={s.disclosure}><summary>Manage appointment</summary><div>
+  {!preview&&(c?.phone||canOperate||d)&&<details className={s.disclosure}><summary>Manage appointment</summary><div>
    {c?.phone&&<a className={s.quiet} href={"https://wa.me/"+c.phone.slice(1)+"?text="+encodeURIComponent("Hi "+c.name+", this is "+businessName+". Your appointment is scheduled for "+stamp(a.starts_at)+". Please let us know if you need to reschedule.")} target="_blank" rel="noreferrer">Open WhatsApp reminder</a>}
    {canOperate&&<div className={s.formGroup}><form className={s.formGrid} action={saveStatus}><input type="hidden" name="id" value={a.id}/><label>Status<select name="status" defaultValue={a.status}>{states.map(x=><option key={x} value={x}>{title(x)}</option>)}</select></label><FormSubmit {...pending} label="Save status" pendingLabel="Saving…"/></form></div>}
    {canOperate&&["requested","confirmed"].includes(a.status)&&Date.parse(a.starts_at)>Date.now()&&<div className={s.formGroup}><h3>Reschedule appointment</h3><form className={s.formGrid} action={reschedule}><input type="hidden" name="back" value="workspace"/><input type="hidden" name="id" value={a.id}/><label>New date<input type="date" name="day" min={day} required/></label><label>New time (Nairobi)<input type="time" name="time" step={900} required/></label><FormSubmit {...pending} label="Move appointment" pendingLabel="Moving…"/></form></div>}
@@ -51,13 +52,13 @@ function AppointmentCard({a,d,c,technician,businessName,canOperate,day,overview}
  </article>
 }
 
-function SchedulePanel({data,session,visible,day,overview}:{data:Data;session:Session;visible:Appointment[];day:string;overview:boolean}){
+function SchedulePanel({data,session,visible,day,overview,preview=false}:{data:Data;session:Session;visible:Appointment[];day:string;overview:boolean;preview?:boolean}){
  const {details,clients,team}=data;
  const byDetail=new Map(details.map(d=>[d.appointment_id,d])),byClient=new Map(clients.map(c=>[c.id,c])),byTech=new Map(team.map(t=>[t.user_id,t.display_name]));
- return <section className={s.panel}><PanelHeading title={overview?"Today's schedule":"Appointments"} description={overview?"East Africa Time":"Latest 100 appointments · EAT"} action={<Link className={s.quiet} href="/start/schedule"><Icon name="calendar" size={16}/> <span>Open calendar</span></Link>}/>
+ return <section className={s.panel}><PanelHeading title={overview?"Today's schedule":"Appointments"} description={overview?"East Africa Time":"Latest 100 appointments · EAT"} action={!preview?<Link className={s.quiet} href="/start/schedule"><Icon name="calendar" size={16}/> <span>Open calendar</span></Link>:undefined}/>
  {visible.length===0?<Empty title={overview?"No bookings today":"No appointments yet"} text={session.canOperate?"Add a booking or enable online booking.":"No appointments to display."} icon="calendar">{session.canOperate&&<Link className={s.button} href={href("appointments","#new-appointment")}><Icon name="plus" size={18}/>New appointment</Link>}</Empty>:<>
  <p className={s.listCount}>{visible.length} {visible.length===1?"appointment":"appointments"}{visible.length===100?" · limit reached":""}</p>
- <div className={s.appointments}>{visible.map(a=>{const d=byDetail.get(a.id),c=d?byClient.get(d.client_id):undefined;return <AppointmentCard key={a.id} a={a} d={d} c={c} technician={a.assigned_to===session.userId?"You":byTech.get(a.assigned_to)??"Former team member"} businessName={session.business.name} canOperate={session.canOperate} day={day} overview={overview}/>})}</div></>}
+ <div className={s.appointments}>{visible.map(a=>{const d=byDetail.get(a.id),c=d?byClient.get(d.client_id):undefined;return <AppointmentCard key={a.id} a={a} d={d} c={c} technician={a.assigned_to===session.userId?"You":byTech.get(a.assigned_to)??"Former team member"} businessName={session.business.name} canOperate={session.canOperate} day={day} overview={overview} preview={preview}/>})}</div></>}
  </section>
 }
 function NewBooking({data,day}:{data:Data;day:string}){
@@ -96,23 +97,24 @@ function QuickActions(){
  const actions=[{label:"Payments & commissions",href:"/start/receipts"},{label:"Online booking",href:"/start/online-booking"},{label:"Setup checklist",href:"/start/onboarding"}];
  return <section className={s.panel}><PanelHeading title="Business tools"/><nav className={s.shortcuts} aria-label="Daily business shortcuts">{actions.map(a=><Link key={a.href} href={a.href} className={s.shortcut}><span className={s.shortcutLabel}>{a.label}</span><Icon name="arrow" size={16}/></Link>)}</nav></section>
 }
-export default async function Workspace({searchParams}:{searchParams:Promise<{section?:string;message?:string}>}){
+export default async function Workspace({searchParams}:{searchParams:Promise<{section?:string;message?:string;preview?:string}>}){
  const query=await searchParams,section=(typeof query.section==="string"&&sections.includes(query.section as Section)?query.section:"overview") as Section;
- let session:Session,data:Data;
- try{session=await workspaceSession();data=await workspaceData(session,section==="overview")}catch{return <main className="content"><Link className="logo" href="/">eezy<span>.</span></Link><h1>Workspace unavailable</h1><p>Sign in and complete your business setup, or contact support if the database is not configured.</p><Link className="button" href="/start">Account setup</Link></main>}
+ let session:Session,data:Data,preview=false;
+ try{session=await workspaceSession();preview=query.preview==="sample"&&previewAllowed(session.userId);if(preview){data=sampleWorkspace(nairobiDate());session={...session,business:sampleBusiness,userId:sampleOwner,canOperate:false}}else data=await workspaceData(session,section==="overview")}catch{return <main className="content"><Link className="logo" href="/">eezy<span>.</span></Link><h1>Workspace unavailable</h1><p>Sign in and complete your business setup, or contact support if the database is not configured.</p><Link className="button" href="/start">Account setup</Link></main>}
  const {business,subscription,canOperate}=session,day=nairobiDate(),now=Date.now(),today=data.appointments.filter(a=>dateOf(a.starts_at)===day&&!["cancelled","no_show"].includes(a.status));
  const next=section==="overview"?today.find(a=>["requested","confirmed"].includes(a.status)&&Date.parse(a.starts_at)>=now):undefined;
  const nextService=next?data.details.find(d=>d.appointment_id===next.id)?.service_name:undefined;
  const visible=section==="overview"?today:data.appointments;
  const messages:Record<string,string>={saved:"Changes saved.",rescheduled:"Appointment moved successfully.",reschedule_failed:"Unable to move the appointment. Check the technician availability and selected time.",restricted:"Your subscription is inactive. Contact EEZY to renew.",failed:"Unable to save. Check your details, subscription and whether this time overlaps another appointment."};
- const message=query.message?messages[query.message]:"";
- return <main className={s.shell}><MobileNav active={section}/><Sidebar name={business.name} section={section}/><section className={s.body}>
- {section==="overview"?<header className={s.hero}><div><p className={s.heroLabel}>{business.name}</p><h1>Overview</h1><p>{shortDate(new Date().toISOString())} · EAT</p></div><div className={s.heroActions}><span className={s.subscription}>{canOperate?title(subscription?.status??"active"):"Read-only"}</span><Link href={href("appointments",canOperate?"#new-appointment":"")}><Icon name={canOperate?"plus":"bookings"} size={19}/>{canOperate?"New booking":"View bookings"}</Link></div></header>:
- <header className={s.pageHeader}><div><p className={s.overline}>{business.name}</p><h1>{labels[section]}</h1><p>{descriptions[section]}</p></div><div className={s.headerActions}>{section==="appointments"&&canOperate&&<Link className={s.button} href="#new-appointment"><Icon name="plus" size={18}/>New booking</Link>}<Link className={s.quiet} href={root}>Overview</Link></div></header>}
- {!canOperate&&<p className={s.notice}>Read-only access. Renew your subscription to make changes. Your existing records remain accessible. <Link className={s.editLink} href="/start/billing">Manage subscription</Link></p>}{message&&<p role="status" className={s.notice} data-success={query.message==="saved"||query.message==="rescheduled"}>{message}</p>}
+ const message=!preview&&query.message?messages[query.message]:"";
+ return <main className={s.shell} data-preview={preview}><MobileNav active={section} sample={preview}/><Sidebar name={business.name} section={section} sample={preview}/><section className={s.body}>
+ {preview&&<aside className={s.previewNotice} role="status"><div><strong>Sample data · Preview only</strong><p>Fictional records for design review. No real bookings, customers or payments are changed. Calendar and other business tools open the live account.</p></div><Link className={s.quiet} href={root}>Exit preview</Link></aside>}{query.preview==="sample"&&!preview&&<p role="status" className={s.notice}>The temporary sample preview is unavailable for this account or has expired. Showing your real workspace.</p>}
+ {section==="overview"?<header className={s.hero}><div><p className={s.heroLabel}>{business.name}</p><h1>Overview</h1><p>{shortDate(new Date().toISOString())} · EAT</p></div><div className={s.heroActions}><span className={s.subscription}>{preview?"Sample":canOperate?title(subscription?.status??"active"):"Read-only"}</span><Link href={sampleHref(href("appointments",canOperate?"#new-appointment":""),preview)}><Icon name={canOperate?"plus":"bookings"} size={19}/>{canOperate?"New booking":"View bookings"}</Link></div></header>:
+ <header className={s.pageHeader}><div><p className={s.overline}>{business.name}</p><h1>{labels[section]}</h1><p>{descriptions[section]}</p></div><div className={s.headerActions}>{section==="appointments"&&canOperate&&<Link className={s.button} href="#new-appointment"><Icon name="plus" size={18}/>New booking</Link>}<Link className={s.quiet} href={sampleHref(root,preview)}>Overview</Link></div></header>}
+ {!canOperate&&!preview&&<p className={s.notice}>Read-only access. Renew your subscription to make changes. Your existing records remain accessible. <Link className={s.editLink} href="/start/billing">Manage subscription</Link></p>}{message&&<p role="status" className={s.notice} data-success={query.message==="saved"||query.message==="rescheduled"}>{message}</p>}
  {(section==="overview"||section==="finances")&&<Metrics totals={data.totals}/>}
- {section==="overview"&&<div className={s.overviewGrid}><SchedulePanel data={data} session={session} visible={visible} day={day} overview/><div className={s.sideStack}>{next&&<section className={s.panel+" "+s.next}><p className={s.overline}>Next appointment</p><h3>{nextService??"Appointment"}</h3><p>{clock(next.starts_at)+" · "+(next.status==="requested"?"Pending confirmation":"Confirmed")}</p><Link className={s.quiet} href="/start/schedule"><Icon name="calendar" size={16}/> View calendar</Link></section>}<QuickActions/></div></div>}
- {section==="appointments"&&<><SchedulePanel data={data} session={session} visible={visible} day={day} overview={false}/>{canOperate&&<NewBooking data={data} day={day}/>}</>}
+ {section==="overview"&&<div className={s.overviewGrid}><SchedulePanel data={data} session={session} visible={visible} day={day} overview preview={preview}/><div className={s.sideStack}>{next&&<section className={s.panel+" "+s.next}><p className={s.overline}>Next appointment</p><h3>{nextService??"Appointment"}</h3><p>{clock(next.starts_at)+" · "+(next.status==="requested"?"Pending confirmation":"Confirmed")}</p>{!preview&&<Link className={s.quiet} href="/start/schedule"><Icon name="calendar" size={16}/> View calendar</Link>}</section>}<QuickActions/></div></div>}
+ {section==="appointments"&&<><SchedulePanel data={data} session={session} visible={visible} day={day} overview={false} preview={preview}/>{canOperate&&<NewBooking data={data} day={day}/>}</>}
  {section==="clients"&&<ClientsPanel data={data} canOperate={canOperate}/>}
  {section==="services"&&<ServicesPanel data={data} canOperate={canOperate}/>}
  {section==="finances"&&<MoneyPanel data={data} canOperate={canOperate} day={day}/>}
