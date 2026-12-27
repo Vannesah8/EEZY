@@ -1,11 +1,13 @@
 import Link from "next/link";
-import {storefront,directions,contact} from "../../../../lib/marketplace-api";
+import {storefront,contact} from "../../../../lib/marketplace-api";
 import {publicLooks} from "../../../../lib/portfolio-api";
 import {roster,availability,customerSession,nairobiDay,slugValid} from "../../../../lib/booking-api";
 import type {Slot} from "../../../../lib/booking-api";
 import {bookingWeek,confirmedSlots,dateLabel,selectedBookingDay,validSelectedSlot} from "../../../../lib/customer-calendar";
 import SlotPicker from "./slot-picker";
 import s from "./calendar.module.css";
+import {publicLocation} from "../../../../lib/location-links";
+import LocationActions from "../../../location/location-actions";
 export const dynamic="force-dynamic";
 export const metadata={title:"Book an appointment | EEZY"};
 export default async function Booking({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{roster?:string;day?:string;look?:string;starts?:string;message?:string}>}){
@@ -17,7 +19,7 @@ export default async function Booking({params,searchParams}:{params:Promise<{slu
  const rows=rosterResult.status==="fulfilled"&&Array.isArray(rosterResult.value)?rosterResult.value:[];
  const looks=looksResult.status==="fulfilled"&&Array.isArray(looksResult.value)?looksResult.value:[];
  const session=sessionResult.status==="fulfilled"?sessionResult.value:null;
- const matching=rows.find(r=>r.id===q.roster),chosen=matching??rows[0],rosterChanged=typeof q.roster==="string"&&q.roster.length>0&&!matching,look=looks.find(l=>l.id===q.look),map=profile?directions(profile):null;
+ const matching=rows.find(r=>r.id===q.roster),chosen=matching??rows[0],rosterChanged=typeof q.roster==="string"&&q.roster.length>0&&!matching,look=looks.find(l=>l.id===q.look),location=profile?publicLocation(profile):null;
  const profileError=profileResult.status==="rejected"||rosterResult.status==="rejected"||(rosterResult.status==="fulfilled"&&!Array.isArray(rosterResult.value));
  const unavailableLook=looksResult.status==="rejected"&&typeof q.look==="string"&&q.look.length>0;
  let slots:Slot[]=[],slotError=false;
@@ -28,7 +30,7 @@ export default async function Booking({params,searchParams}:{params:Promise<{slu
  const services=[...new Set(rows.map(r=>r.service_id))].map(id=>({name:rows.find(r=>r.service_id===id)?.service??"Treatments",rows:rows.filter(r=>r.service_id===id)}));
  return <main className={s.page}>
   <header className={s.top}><Link className="logo" href="/">eezy<span>.</span></Link><Link className={s.back} href={"/studio/"+slug}><span aria-hidden="true">←</span> Studio profile</Link></header>
-  <div className={s.heading}><p className={s.kicker}>YOUR NEXT APPOINTMENT</p><h1>{profile?.display_name??"Book a treatment"}</h1>{profile&&<p className={s.location}>{profile.area}, {profile.city}{map&&<> · <a href={map} target="_blank" rel="noreferrer">Get directions ↗</a></>}</p>}</div>
+  <div className={s.heading}><p className={s.kicker}>YOUR NEXT APPOINTMENT</p><h1>{profile?.display_name??"Book a treatment"}</h1>{profile&&(location?<LocationActions location={location} label={"Get directions · "+profile.area+", "+profile.city}/>:<p className={s.location}>{profile.area}, {profile.city}</p>)}</div>
   {profileError?<section className={s.empty} role="alert"><h2>We couldn’t load this booking page.</h2><p>Availability cannot be confirmed right now. Please try again.</p><a className={s.secondary} href={dayPath(day)}>Try again</a></section>:!profile||!chosen?<section className={s.empty}><h2>Online booking is not available yet.</h2><p>This business has not enabled an available treatment and technician. Check their profile for contact details.</p><Link className={s.secondary} href={"/studio/"+slug}>View profile</Link></section>:
   <div className={s.layout}>
    <section className={s.main} aria-label="Booking calendar">

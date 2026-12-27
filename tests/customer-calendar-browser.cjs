@@ -27,6 +27,11 @@ const fixture=path.resolve(__dirname,"fixtures/customer-booking-preload.cjs"),se
     const href=await page.getByRole("link",{name:"Log in to book"}).getAttribute("href");
     assert.ok(new URLSearchParams(href.split("?")[1]).get("next").includes("starts="));
     if(width===375){
+     await page.getByText(/Get directions ·/).click();
+     assert.match(await page.getByRole("link",{name:"Google Maps",exact:true}).getAttribute("href"),/^https:\/\/www\.google\.com\/maps\/dir\/\?/);
+     assert.equal(await page.getByRole("link",{name:"Uber",exact:true}).getAttribute("href"),"https://m.uber.com/");
+     assert.equal(await page.getByRole("link",{name:"Bolt",exact:true}).getAttribute("href"),"https://m.bolt.eu/");
+     await page.getByText(/Get directions ·/).click();
      await page.getByRole("link",{name:dateName(1),exact:true}).click();
      await page.waitForURL(u=>u.searchParams.get("day")===dayOffset(1));
      await page.locator('input[name="starts"]:enabled').first().waitFor({state:"attached"});
@@ -46,7 +51,13 @@ const fixture=path.resolve(__dirname,"fixtures/customer-booking-preload.cjs"),se
      assert.deepEqual(await page.locator('form[aria-label="Book an appointment"]').evaluate(f=>[...f.elements].filter(e=>!e.validity.valid).map(e=>[e.name,e.validationMessage])),[]);
      await page.getByRole("button",{name:"Request appointment"}).click();
      await page.waitForURL(u=>u.pathname==="/start/customer"&&u.searchParams.get("message")==="requested").catch(async error=>{throw Error("Request did not reach confirmation: "+page.url()+" "+(await page.locator("main").innerText()),{cause:error})});
+     await page.getByRole("dialog",{name:"Thank you, Local fixture."}).waitFor();
+     assert.equal(await page.getByRole("dialog").getByText("Pending confirmation",{exact:true}).count(),1);
+     assert.equal(await page.getByRole("dialog").getByText("Braids",{exact:true}).count(),1);
+     await page.getByRole("button",{name:"View my appointment"}).click();
      await page.getByRole("status").filter({hasText:"Request saved."}).waitFor();
+     await page.reload();
+     assert.equal(await page.getByRole("dialog").count(),0,"Dismissed receipt does not reopen");
      await page.getByRole("heading",{name:"Braids · Fixture Beauty Studio"}).waitFor();
      await page.goto(origin+route+"?day="+dayOffset(2));await page.getByText("Availability couldn’t be confirmed.").waitFor();assert.equal(await page.locator('input[name="starts"]:enabled').count(),0);
      await page.goto(origin+route+"?day="+dayOffset(3));await page.getByText("No available starts for this date.").waitFor();assert.equal(await page.locator('input[name="starts"]:enabled').count(),0);
