@@ -281,3 +281,26 @@ test("Paystack sandbox server actions reject ordinary accounts before contacting
  await redirects(()=>actions.verifyCheckout(),"/start/billing?message=failed");
  assert.equal(initialized,0);assert.equal(verified,0);
 }));
+
+test("Recovery preserves the previous link on throttling and verifies OTP only as recovery",async()=>{
+ const recovery=load("lib/recovery.ts",{"next/headers":{headers:async()=>new Headers({host:"eezy-venntech.vercel.app"})}}),store=new Map([[recovery.verifierCookie,"a".repeat(43)]]),calls=[];
+ const jar={get:n=>store.has(n)?{value:store.get(n)}:undefined,set:(n,v,o)=>{if(o.maxAge===0)store.delete(n);else store.set(n,v)}};
+ const session=load("lib/session.ts",{"./supabase-api":{api:async()=>{throw Error()},ApiError:class extends Error{}}});
+ const r=load("app/recover/actions.ts",{"next/headers":{cookies:async()=>jar},"next/navigation":{redirect:destination=>{throw Object.assign(Error("redirect"),{destination})}},"../../lib/session":session,"../../lib/owner-api":{api:async(...args)=>{calls.push(args);if(args[0].startsWith("/auth/v1/recover"))throw Object.assign(Error("rate"),{status:429});return {access_token:"reset-test",expires_in:3600}},OWNER_COOKIE:"eezy_owner_session"},"../../lib/recovery":recovery});
+ await redirects(()=>r.sendRecovery(actionForm({email:"local@example.invalid"})),"/recover?sent=1&error=rate");
+ assert.equal(store.get(recovery.verifierCookie),"a".repeat(43),"failed resend must preserve original verifier");
+ await redirects(()=>r.verifyRecoveryCode(actionForm({email:"local@example.invalid",code:"123456",type:"magiclink"})),"/recover?ready=1");
+ assert.deepEqual(JSON.parse(calls.at(-1)[2].body),{email:"local@example.invalid",token:"123456",type:"recovery"});
+ assert.equal(store.get(recovery.resetCookie),"reset-test");
+ assert.equal(store.has(recovery.verifierCookie),false);
+ const n=calls.length;await redirects(()=>r.confirmRecoveryLink(),"/recover?ready=1");assert.equal(calls.length,n,"duplicate confirmation does not consume a second code");
+});
+test("Opening recovery links never exchanges codes on GET and duplicates preserve reset session",async()=>{
+ const recovery=load("lib/recovery.ts",{"next/headers":{headers:async()=>new Headers({host:"eezy-venntech.vercel.app"})}});
+ const c=load("app/recover/callback/route.ts",{"../../../lib/recovery":recovery});
+ const req=(url,values)=>({nextUrl:new URL(url,"https://eezy-venntech.vercel.app"),cookies:{get:n=>values[n]?{value:values[n]}:undefined}});
+ const res=await c.GET(req("/recover/callback?code=fixture-code",{[recovery.verifierCookie]:"a".repeat(43)}));
+ assert.equal(res.status,303);assert.match(res.headers.get("location"),/\/recover\?continue=1$/);assert.equal(res.cookies.get(recovery.pendingCookie).value,"fixture-code");assert.equal(res.headers.get("cache-control"),"no-store");
+ const again=await c.GET(req("/recover/callback?error=expired",{[recovery.resetCookie]:"already-verified"}));assert.match(again.headers.get("location"),/\/recover\?ready=1$/);
+ const mobile=await c.GET(req("/recover/callback?code=fixture-code",{}));assert.match(mobile.headers.get("location"),/error=browser$/);
+});
