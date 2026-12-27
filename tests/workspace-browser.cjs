@@ -51,6 +51,21 @@ const port=4208,origin="http://127.0.0.1:"+port,root=origin+"/start/workspace";
     if(token.endsWith("readonly")){assert.equal(await p.getByRole("link",{name:"New booking",exact:true}).count(),0);await p.goto(root+"?section=appointments");assert.equal(await p.getByRole("heading",{name:"New appointment",exact:true}).count(),0)}
    }finally{await ctx.close()}
   }
-  console.log("Empty and read-only dashboards also verified.");
+
+  const ordinary=await context(375);try{
+   const p=await ordinary.newPage();await p.goto(root+"?preview=sample");await p.getByText("The temporary sample preview is unavailable",{exact:false}).waitFor();assert.equal(await p.getByText("Sample data · Preview only",{exact:true}).count(),0);
+  }finally{await ordinary.close()}
+  if(process.env.EEZY_QA_PREVIEW_UID){
+   const preview=await context(375,"qa-dashboard-preview");try{
+    const p=await preview.newPage();await p.goto(root+"?preview=sample");
+    await p.getByText("Sample data · Preview only",{exact:true}).waitFor();await p.getByText("KES 3,700",{exact:true}).waitFor();if(process.env.EEZY_QA_SNAPSHOT_DIR)await p.screenshot({path:path.join(process.env.EEZY_QA_SNAPSHOT_DIR,"sample-overview.png"),fullPage:true});assert.equal(await p.getByText("Sample Beauty Studio",{exact:true}).last().isVisible(),true);
+    assert.equal(await p.getByText("Manage appointment",{exact:true}).count(),0);
+    await p.getByRole("navigation",{name:"Mobile primary navigation"}).getByRole("link",{name:"Clients"}).click();await p.getByRole("heading",{name:"Amara M."}).waitFor();
+    assert.equal(await p.getByRole("link",{name:"Add client",exact:true}).count(),0);
+    await p.getByRole("link",{name:"Exit preview",exact:true}).click();await p.getByRole("heading",{level:1,name:"Overview"}).waitFor();assert.equal(await p.getByText("Sample data · Preview only",{exact:true}).count(),0);
+    console.log("Designated owner preview, isolated sample navigation, exit and read-only restrictions passed.")
+   }finally{await preview.close()}
+  }
+  console.log("Empty, read-only and unauthorised preview dashboards verified.");
  }finally{if(browser)await browser.close();server.kill()}
 })().catch(e=>{console.error(e);process.exitCode=1});
