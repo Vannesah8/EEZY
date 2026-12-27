@@ -31,3 +31,4 @@ jobs:
       - run: node tests/customer-calendar-browser.cjs
       - run: node tests/provider-calendar-browser.cjs
       - run: node tests/recovery-browser.cjs
+      - run: node tests/workspace-browser.cjs

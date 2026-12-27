@@ -33,3 +33,6 @@ Run `npm ci`, `npm run build`, `npx playwright-core install chromium`, then `npm
 ## Calendar regression checks
 - After the production build, run `node tests/customer-calendar-browser.cjs` and `node tests/provider-calendar-browser.cjs`. The fixtures intercept all server-side provider calls and block external browser traffic. Both scripts exercise real UI routes without writing to Supabase or sending messages.
 - Calendar trial-date migration `20261227131034_eezy_calendar_trial_date_guard.sql`: the final trial day remains available; later dates return no public slots and new or moved appointments after the trial end are rejected. Paid active periods retain future bookings. Local PostgreSQL fixture tests and a rollback-only check against the dedicated EEZY database passed; no test records remained.
+
+## Business workspace visual regression
+After the production build, run `node tests/workspace-browser.cjs` using the same local Chromium setup. The isolated fixture covers the account landing page, overview, bookings (including the real booking/status server actions against a mocked API), clients, services, finances and working hours at 320, 375, 430, 768, 1280 and 1600 CSS pixels. It also checks empty and read-only workspaces. No real client records, passwords, bookings or payments are sent.
