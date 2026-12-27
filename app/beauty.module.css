@@ -132,3 +132,15 @@
 .auth .remember{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:13px;line-height:1.5}.auth .remember input{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--green);flex-shrink:0}
 
 .auth .googleForm{margin-top:18px;padding-top:18px;border-top:1px solid #e5ebe7}
+
+/* Homepage: let the photography and concise feature descriptions do the work. */
+.site:has(.hero) .featureSection .sectionHead{display:block}
+.site:has(.hero) .editorial h3{margin:0 0 8px}
+.site:has(.hero) .stack{grid-template-rows:auto 1fr}
+.site:has(.hero) .cashFeature{display:flex;flex-direction:column;justify-content:center;min-height:160px}
+.site:has(.hero) .how{align-items:center}
+.site:has(.hero) .how li{padding-bottom:12px;align-items:center}
+.site:has(.hero) .how li>span{padding-top:0}
+.site:has(.hero) .how li:last-child{border-bottom:0;padding-bottom:0}
+.site:has(.hero) .how h3{margin:0}
+.site:has(.hero) .plan>.primary{margin-top:24px}

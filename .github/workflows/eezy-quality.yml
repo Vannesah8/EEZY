@@ -28,3 +28,5 @@ jobs:
       - run: npm run build
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:mobile
+      - run: node tests/customer-calendar-browser.cjs
+      - run: node tests/provider-calendar-browser.cjs
