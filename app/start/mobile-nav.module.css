@@ -46,3 +46,14 @@
 }
 @media(max-width:350px){.menuGroup>div{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.mobile[data-mode=business] .bottom{backdrop-filter:none}}
+
+/* Discover only: the approved editorial header replaces the ordinary top bar. */
+@media(max-width:700px){
+ .mobile[data-variant=editorial] .top{display:none}
+ .mobile[data-variant=editorial] .bottom{background:#fff8f2;border-top:1px solid #dfd5ce;box-shadow:0 -5px 16px #38281e0c;padding:7px 8px calc(7px + env(safe-area-inset-bottom));gap:0}
+ .mobile[data-variant=editorial] .bottom a{background:none;color:#71776e;min-height:58px;font-size:9px;font-weight:700;gap:4px}
+ .mobile[data-variant=editorial] .bottom a svg{width:24px;height:24px}
+ .mobile[data-variant=editorial] .bottom a.active{background:none;color:#093e32}
+ .mobile[data-variant=editorial] .bottom a.active:before{display:none}
+ .mobile[data-variant=editorial] .bottom a.active svg{background:#073b31;color:white;border-radius:10px;padding:5px;width:34px;height:34px;margin-top:-5px}
+}

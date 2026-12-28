@@ -80,7 +80,7 @@ const routes=["/","/signup","/signup?next=%2Fstart%2Fcustomer","/signup?next=%2F
    assert.match(new URL(page.url()).searchParams.get("next")||"",/^\/start\?onboarding=business$/);
    await page.goto(productionOrigin,{waitUntil:"domcontentloaded"});
    await page.getByRole("link",{name:/Find a beauty professional/}).click();
-   await page.getByRole("heading",{name:/Find a beauty professional/}).waitFor();
+   await page.getByRole("heading",{name:/Find your next look/}).waitFor();
 
    await page.goto(productionOrigin+"/start",{waitUntil:"domcontentloaded"});
    assert.equal(await page.locator('a[href="/dashboard"]').count(),0);
