@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {api} from "../../../../lib/supabase-api";
 import {recoveryOrigin} from "../../../../lib/recovery";
 import {googleEnabled,googleVerifier,googleReturn,googleRemember,oauthCookieOptions} from "../../../../lib/google-auth";
-import {safeNext,intentDestination} from "../../../../lib/auth-intent";
+import {safeNext} from "../../../../lib/auth-intent";
 import {accessSeconds,businessCookie,businessCookieOptions,refreshCookie,rememberSeconds,validRefresh,type AuthSession} from "../../../../lib/session";
 export const dynamic="force-dynamic";
 export async function GET(req:NextRequest){
@@ -29,7 +29,7 @@ export async function GET(req:NextRequest){
    await api("/auth/v1/logout?scope=local",session.access_token,{method:"POST"}).catch(()=>undefined);
    return response("/owner");
   }
-  const res=response(next||intentDestination(user.user_metadata?.eezy_onboarding)||"/start");
+  const res=response(next||"/start");
   res.cookies.set(businessCookie,session.access_token,{...businessCookieOptions,maxAge:seconds});
   if(req.cookies.get(googleRemember)?.value==="1"&&validRefresh(session.refresh_token))res.cookies.set(refreshCookie,session.refresh_token,{...businessCookieOptions,maxAge:rememberSeconds});
   else res.cookies.set(refreshCookie,"",{...businessCookieOptions,maxAge:0});
