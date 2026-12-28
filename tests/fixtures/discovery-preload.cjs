@@ -17,6 +17,7 @@ globalThis.fetch=async(input,init)=>{
  if(url.pathname==="/rest/v1/eezy_subscriptions")return json([{plan:"standard",status:"active",monthly_kes:500,current_period_end:"2027-12-31"}]);
  if(url.pathname==="/rest/v1/eezy_services")return json(url.searchParams.get("name")==="ilike.*gel pedicure*"?[{business_id:studioId,name:"Gel pedicure"}]:[]);
  if(url.pathname==="/rest/v1/eezy_storefronts"){
+  if(process.env.EEZY_DISCOVERY_FIXTURE_EMPTY==="1")return json([]);
   const or=url.searchParams.get("or"),location=url.searchParams.get("and"),category=url.searchParams.get("categories");
   return json((!or||or.includes("business_id.in.("+studioId+")"))&&(!location||location.includes("Kilimani"))&&(!category||category==="cs.{nails}")?[studio]:[]);
  }
