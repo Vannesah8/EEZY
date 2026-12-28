@@ -17,11 +17,13 @@ const port=4199,origin="http://127.0.0.1:"+port;
    try{
     const page=await ctx.newPage();await page.goto(origin+"/start");await page.waitForURL(origin+"/start/discover");
     await page.getByRole("heading",{name:"Find a beauty professional."}).waitFor();
-    await page.getByLabel("Service or business").fill("gel pedicure");await page.getByLabel("Location").fill("Kilimani");await page.getByLabel("Category").selectOption("nails");await page.getByRole("button",{name:"Search"}).click();
-    await page.getByText("Matching treatments: Gel pedicure").waitFor();await page.getByText("Studio One",{exact:true}).waitFor();
+    await page.getByLabel("Service or business").fill("gel pedicure");await page.getByLabel("Location").fill("Kilimani");await page.getByRole("button",{name:"Search"}).click();await page.getByRole("navigation",{name:"Service categories"}).getByRole("link",{name:"Nails",exact:true}).click();
+    await page.getByText("Matching treatments: Gel pedicure").waitFor();await page.getByRole("heading",{name:"Studio One"}).waitFor();
+    const portfolio=page.getByRole("region",{name:"Published salon portfolios"});await portfolio.getByRole("heading",{name:"Rose manicure"}).waitFor();assert.equal(await portfolio.getByRole("link",{name:"Check availability"}).getAttribute("href"),"/start/book/fixture-studio?look=00000000-0000-4000-8000-000000000003");await portfolio.locator('img').evaluate(img=>img.decode());await portfolio.locator('[data-state=ready]').waitFor();assert.ok(await portfolio.locator('img').evaluate(img=>img.naturalWidth>0&&getComputedStyle(img).opacity==='1'));
     const dims=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dims.scroll<=dims.width+1,JSON.stringify(dims));
     if(width<500)await page.getByRole("navigation",{name:"Mobile primary navigation"}).getByRole("link",{name:"Bookings"}).waitFor();
     else await page.getByRole("navigation",{name:"Customer navigation"}).getByRole("link",{name:"Saved"}).waitFor();
+    if(width===375){await page.route("**/portfolio-image/**",r=>r.abort());await page.reload();await page.getByRole("region",{name:"Published salon portfolios"}).getByText("Photo unavailable").waitFor();await page.unroute("**/portfolio-image/**");}
     await page.getByLabel("Location").fill("Unknown place");await page.getByRole("button",{name:"Search"}).click();await page.getByText("No matching businesses yet.").waitFor();
    }finally{await ctx.close()}
   }
