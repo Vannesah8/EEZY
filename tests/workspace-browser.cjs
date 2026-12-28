@@ -26,14 +26,14 @@ const port=4208,origin="http://127.0.0.1:"+port,root=origin+"/start/workspace";
       if(process.env.EEZY_QA_SNAPSHOT_DIR&&[375,1280].includes(width))await page.screenshot({path:require("node:path").join(process.env.EEZY_QA_SNAPSHOT_DIR,"workspace-"+width+".png"),fullPage:true});
       assert.equal(await page.getByRole("region",{name:"Today's business figures"}).getByText("KES 1,800",{exact:true}).count(),1);
       assert.equal(await page.getByRole("heading",{name:"Today's schedule",exact:true}).count(),1);
-      assert.equal(await page.getByRole("heading",{name:"Gel manicure",exact:true}).count(),1);
-      assert.equal(await page.getByRole("heading",{name:"Hair braiding",exact:true}).count(),1);
+      assert.equal(await page.getByRole("article").getByRole("heading",{name:"Gel manicure",exact:true}).count(),1);
+      assert.equal(await page.getByRole("article").getByRole("heading",{name:"Hair braiding",exact:true}).count(),1);
       if(width===375){await page.getByRole("navigation",{name:"Mobile primary navigation"}).getByRole("link",{name:"Bookings",exact:true}).click();await page.getByRole("heading",{name:"Bookings",level:1}).waitFor()}
      }
      if(section==="appointments"&&width===375){
       await page.locator('select[name="client"]').selectOption("44444444-4444-4444-8444-444444444444");
       await page.locator('select[name="service"]').selectOption("55555555-5555-4555-8555-555555555555");
-      await page.locator('input[name="time"]').fill("16:00");
+      await page.locator("form").filter({has:page.getByRole("button",{name:"Add appointment",exact:true})}).locator('input[name="time"]').fill("16:00");
       await page.getByRole("button",{name:"Add appointment",exact:true}).click();
       await page.getByRole("status").filter({hasText:"Changes saved."}).waitFor();
       const manage=page.getByText("Manage appointment",{exact:true}).first();await manage.click();await page.getByRole("button",{name:"Save status",exact:true}).first().click();

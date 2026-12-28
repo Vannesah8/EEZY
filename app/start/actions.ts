@@ -2,7 +2,7 @@
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {api,ApiError,OWNER_COOKIE} from "../../lib/owner-api";
-import {safeNext,signupIntent,intentDestination} from "../../lib/auth-intent";
+import {safeNext,signupIntent} from "../../lib/auth-intent";
 import {accessSeconds,businessCookie as COOKIE,businessCookieOptions,refreshCookie,rememberSeconds,validRefresh,type AuthSession} from "../../lib/session";
 const go=(message:string)=>redirect("/start?message="+encodeURIComponent(message));
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
@@ -44,7 +44,7 @@ export async function login(form:FormData){
     if(form.get("remember")==="on"&&validRefresh(session.refresh_token))jar.set(refreshCookie,session.refresh_token,{...businessCookieOptions,maxAge:rememberSeconds});
     else jar.set(refreshCookie,"",{...businessCookieOptions,maxAge:0});
    }
-   next=owner?"/owner":safeNext(value(form,"next"))||intentDestination(user.user_metadata?.eezy_onboarding)||"/start";
+   next=owner?"/owner":safeNext(value(form,"next"))||"/start";
   }
  }catch(err){if(err instanceof ApiError){if(err.code==="email_not_confirmed")next="/login?message=email_unconfirmed";else if(err.status===429)next="/login?message=rate_limit";else if(err.status>=500||err.code==="invalid_api_key")next="/login?message=auth_unavailable"}else if(err instanceof TypeError)next="/login?message=auth_unavailable"}
  const back=safeNext(value(form,"next"));redirect(next.startsWith("/login?")&&back?next+"&next="+encodeURIComponent(back):next);

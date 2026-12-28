@@ -146,13 +146,14 @@ test("signup intent preserves safe internal customer and business paths without 
   assert.deepEqual(JSON.parse(requests.at(-1)[2].body).data,{eezy_onboarding:intent});
  }
 });
-test("confirmed login restores onboarding preference and administrator membership overrides it",async()=>{
+test("generic login resolves verified roles at start; explicit destination and administrator are preserved",async()=>{
  const {businessSetup,customerHome}=load("lib/auth-intent.ts");
  let intent="business",owner=false;
  const {auth}=authHarness(async(path)=>path.includes("grant_type")?{access_token:"mock-session",expires_in:3600}:path==="/auth/v1/user"?{id:"user",email_confirmed_at:"2026-12-18",user_metadata:{eezy_onboarding:intent}}:owner?[{user_id:"user"}]:[]);
  const form=actionForm({email:"test@example.invalid",password:"test-password-123"});
- await redirects(()=>auth.login(form),businessSetup);
- intent="customer";await redirects(()=>auth.login(form),customerHome);
+ await redirects(()=>auth.login(form),"/start");
+ intent="customer";await redirects(()=>auth.login(form),"/start");
+ await redirects(()=>auth.login(actionForm({email:"test@example.invalid",password:"test-password-123",next:"/start/book/fixture-studio?day=2027-01-01"})),"/start/book/fixture-studio?day=2027-01-01");
  intent="admin";await redirects(()=>auth.login(form),"/start");
  owner=true;await redirects(()=>auth.login(form),"/owner");
 });
