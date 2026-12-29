@@ -17,7 +17,7 @@ const port=4199,origin="http://127.0.0.1:"+port;
    try{
     const page=await ctx.newPage();await page.goto(origin+"/start");await page.waitForURL(origin+"/start/discover");
     await page.getByRole("heading",{name:"Find your next look."}).waitFor();
-    const edit=page.getByRole("region",{name:"Editorial inspiration"});await edit.locator("img").evaluate(img=>img.decode());assert.ok(await edit.locator("img").evaluate(img=>img.naturalWidth>0));assert.equal(await edit.getByRole("link",{name:"Explore hair treatments"}).getAttribute("href"),"/start/discover?q=&area=&category=hair&page=0");assert.equal(await edit.getByRole("button").count(),0);
+    const edit=page.getByRole("region",{name:"Hair style guide"});await edit.locator("img").evaluate(img=>img.decode());assert.ok(await edit.locator("img").evaluate(img=>img.naturalWidth>0));assert.equal(await edit.getByRole("link",{name:"Explore hair treatments"}).getAttribute("href"),"/start/discover?q=&area=&category=hair&page=0");assert.equal(await edit.getByRole("button").count(),0);assert.equal(await page.getByText(/editorial inspiration|illustrative image|\(draft\)/i).count(),0);await page.getByRole("region",{name:"Beauty style guide"}).getByRole("link",{name:/Fresh sets/}).waitFor();await page.getByRole("link",{name:"Privacy notice",exact:true}).waitFor();
     await page.getByLabel("Service or business").fill("gel pedicure");
     await page.getByRole("button",{name:"Filter by location"}).click();
     const location=page.getByLabel("Location",{exact:true});await location.fill("Kilimani");assert.equal(await location.inputValue(),"Kilimani");
@@ -42,7 +42,7 @@ const port=4199,origin="http://127.0.0.1:"+port;
    const ctx=await context(375,token);try{const page=await ctx.newPage();await page.goto(origin+"/start");await page.getByRole("heading",{name:heading,exact:true}).waitFor();assert.equal(new URL(page.url()).pathname,"/start")}finally{await ctx.close()}
   }
   const guest=await context(375);try{
-   const page=await guest.newPage();await page.goto(origin+"/discover?q=gel+pedicure");const href=await page.getByRole("link",{name:"Create account"}).getAttribute("href");
+   const page=await guest.newPage();await page.goto(origin+"/legal/privacy");await page.getByText(/For private testing only.*Commercial terms are not yet approved/).waitFor();await page.goto(origin+"/discover?q=gel+pedicure");const href=await page.getByRole("link",{name:"Create account"}).getAttribute("href");
    assert.match(new URLSearchParams(href.split("?")[1]).get("next"),/^\/start\/discover\?/);
    await page.goto(origin+"/signup?next="+encodeURIComponent("/start/book/fixture-studio?day=2027-01-02"));await page.getByRole("button",{name:"Create customer account"}).waitFor();assert.equal(await page.locator('input[name="next"]').first().getAttribute("value"),"/start/book/fixture-studio?day=2027-01-02");
   }finally{await guest.close()}
