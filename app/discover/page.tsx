@@ -28,27 +28,25 @@ export default async function Discover({searchParams}:{searchParams:Promise<{q?:
  {session&&<MobileNav mode="customer" active="discover" variant="editorial"/>}
  <EditorialHeader key={q+":"+area+":"+category} signed={!!session} route={route} q={q} area={area} category={category} authNext={authNext}/>
  <div className={s.main}>
- {!filtered&&<section aria-label="Editorial inspiration">
+ {!filtered&&<section aria-label="Hair style guide">
   <div className={s.sectionHead}><h2>The edit</h2><small>DISCOVER</small></div>
   <a className={s.hero} href={link(0,"hair")} aria-label="Explore hair treatments">
    <img src="/editorial/braid.webp" alt="" width={467} height={1122} className={s.heroPhoto} fetchPriority="high"/>
-   <span className={s.edition}>HAIR / EDITORIAL</span>
+   <span className={s.edition}>HAIR / STYLE GUIDE</span>
    <div className={s.heroCopy}><div><p>THE BRAID EDIT</p><h2>Wear it<br/>your way.</h2><span>Explore braid looks</span></div><span className={s.round}><EditIcon name="arrow"/></span></div>
   </a>
-  <p className={s.disclosure}>Editorial inspiration · illustrative image</p>
  </section>}
  <nav aria-label="Service categories" className={s.categories}>{["all",...categories].map(c=><a key={c} aria-current={(c==="all"?!category:category===c)?"page":undefined} href={link(0,c==="all"?"":c)}>{labels[c]}</a>)}</nav>
  {filtered&&<div className={s.filterLine}><span>{[q&&"“"+q+"”",area,category&&labels[category]].filter(Boolean).join(" · ")}</span><a href={route}>Clear filters</a></div>}
- {looks.length>0&&<section className={s.feed} aria-label="Published salon portfolios"><div className={s.sectionHead}><div><p className={s.eyebrow}>FROM REAL PORTFOLIOS</p><h2>Inspiration for your next visit</h2></div></div>
+ {looks.length>0&&<section className={s.feed} aria-label="Published salon portfolios"><div className={s.sectionHead}><div><p className={s.eyebrow}>SALON PORTFOLIOS</p><h2>Inspiration for your next visit</h2></div></div>
  <div className={s.lookTrack}>{looks.map((l,i)=><article className={s.look} key={l.id}><Link className={s.lookImage} href={"/studio/"+l.studio_slug+"?look="+l.id}><FeedImage key={l.id} id={l.id} alt={l.title+" by "+l.studio_name} priority={i<2}/><span>{labels[l.category]??"Beauty"}</span></Link><div className={s.lookText}><h3><Link href={"/studio/"+l.studio_slug+"?look="+l.id}>{l.title}</Link></h3><p>{l.studio_name}</p><Link className={s.lookBook} href={"/start/book/"+l.studio_slug+"?look="+l.id}>Check availability <span aria-hidden="true">→</span></Link></div></article>)}</div>
  </section>}
- {!filtered&&<section className={s.editSection} aria-label="Illustrative beauty ideas">
-  <div className={s.sectionHead}><h2>Explore looks.</h2><small>THE INSPIRATION EDIT</small></div>
+ {!filtered&&<section className={s.editSection} aria-label="Beauty style guide">
+  <div className={s.sectionHead}><h2>Explore looks.</h2><small>STYLE GUIDE</small></div>
   <div className={s.editGrid}>
-   <a className={s.tile} href={link(0,"nails")}><span><img src="/editorial/nails.webp" alt="" width={466} height={1122}/></span><h3>Fresh sets.</h3><p>NAILS / EDITORIAL</p></a>
-   <a className={s.tile} href={link(0,"makeup")}><span><img src="/editorial/makeup.webp" alt="" width={467} height={1122}/></span><h3>Soft glam.</h3><p>MAKEUP / EDITORIAL</p></a>
+   <a className={s.tile} href={link(0,"nails")}><span><img src="/editorial/nails.webp" alt="" width={466} height={1122}/></span><h3>Fresh sets.</h3><p>NAILS</p></a>
+   <a className={s.tile} href={link(0,"makeup")}><span><img src="/editorial/makeup.webp" alt="" width={467} height={1122}/></span><h3>Soft glam.</h3><p>MAKEUP</p></a>
   </div>
-  <p className={s.disclosure}>Editorial inspiration · illustrative images</p>
  </section>}
  <section className={s.results}><div className={s.sectionHead}><div><p className={s.eyebrow}>{area?"IN YOUR AREA":"FIND YOUR PEOPLE"}</p><h2>{area?"Explore "+area:"Beauty businesses"}</h2></div></div>
  {feedFailed&&<p className={s.feedNote}>Portfolio photos couldn’t load. You can still browse business profiles.</p>}
